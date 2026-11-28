@@ -76,7 +76,7 @@ export function parseInline(src: string): Inline[] {
     if (kind === 'text' && last?.kind === 'text') last.text += text;
     else out.push({ kind, text });
   };
-  const re = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  const re = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[([^\[\]]+)\]\(([^)\s]+)\)/g;
   let pos = 0;
   for (let m = re.exec(src); m; m = re.exec(src)) {
     push('text', src.slice(pos, m.index));
