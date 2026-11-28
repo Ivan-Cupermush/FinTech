@@ -132,12 +132,12 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
   // Общие входы песочницы не закрываем после неверных паролей: один гость не должен закрыть вход следующему.
   v1.use('/auth', authRouter(db, config.jwtSecret, { rateLimit, loginLimit: config.sandbox ? 120 : 30, lockout: !config.sandbox, now }));
   // Файлы по подписанной ссылке и превью — без заголовка Authorization (<img>, <video>).
-  v1.use('/files', filesPublicRouter(db, store, now));
+  v1.use('/files', filesPublicRouter(db, store, now, rateLimit !== false));
   v1.use(requireAuth(db, config.jwtSecret));
   if (config.sandbox) v1.use(sandboxGuard(db));
   const mediaCtx = { store, now };
-  v1.use('/files', filesRouter(db, mediaCtx, realtime));
-  v1.use('/users', usersRouter(db, realtime, store, now));
+  v1.use('/files', filesRouter(db, mediaCtx, realtime, rateLimit !== false));
+  v1.use('/users', usersRouter(db, realtime, store, now, rateLimit !== false));
   v1.use('/security', securityRouter(db, now));
   v1.use('/company', companyRouter(db, realtime));
   v1.use('/functions', functionsRouter(db, realtime));
@@ -156,7 +156,7 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
   v1.use('/notes', notesRouter(db));
   v1.use('/knowledge', requireModule(db, 'knowledge_ai'), knowledgeRouter(db, mediaCtx, kb, { rateLimit }));
   v1.use('/integrations', requireModule(db, 'integrations'), integrationsRouter(db, now, integrationFetch));
-  v1.use('/sales', requireModule(db, 'sales'), salesRouter(db, mediaCtx));
+  v1.use('/sales', requireModule(db, 'sales'), salesRouter(db, mediaCtx, rateLimit !== false));
   const chatDeps = { db, now, rt: realtime, media: mediaCtx, onMessage: messagePush ? messagePushHook(db, messagePush, realtime, now) : undefined };
   v1.use('/chats', requireModule(db, 'chats'), chatsRouter(chatDeps));
   v1.use('/messages', requireModule(db, 'chats'), messagesRouter(chatDeps));

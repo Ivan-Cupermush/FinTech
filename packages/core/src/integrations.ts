@@ -1,4 +1,5 @@
 import { observationDay, parseLooseDate, parseLooseNumber } from './import';
+import { stripTrailingSlashes } from './format';
 import { checkUnitRange, type UnitId } from './units';
 
 /**
@@ -94,7 +95,7 @@ export function checkIntegrationUrl(raw: string): string | null {
 }
 
 /** схема://хост[:порт]/путь?запрос#якорь — без зависимости от URL, ядро работает и в приложении. */
-const URL_RE = /^(https?):\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i;
+const URL_RE = /^(https?):\/\/([^/?#]*)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i;
 /** Имя хоста (и кириллические домены) или IPv6 в скобках. */
 const HOST_RE = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)*$|^\[[0-9a-f:]+\]$/u;
 
@@ -106,7 +107,7 @@ const ODATA_NAME = /^[\p{L}_][\p{L}\p{N}_]{0,99}$/u;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 /** Адрес без завершающего «/», чтобы пути склеивались одинаково. */
-export const normalizeBaseUrl = (s: string) => s.trim().replace(/\/+$/, '');
+export const normalizeBaseUrl = (s: string) => stripTrailingSlashes(s.trim());
 
 export interface ConfigCheck<T> {
   config: T | null;

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { displayNameError, passwordError, type AccountProfile } from '@offix/core';
+import { displayNameError, isEmail, passwordError, type AccountProfile } from '@offix/core';
 import { actorOf, checkPassword, hashPassword, issueToken, revokeSessions, verifyToken } from '../auth/auth';
 import type { Db, Queryable } from '../db/db';
 import { ApiError, forbidden, invalid } from '../http/errors';
@@ -10,8 +10,6 @@ import { audit } from '../services/audit';
 import { isExpired, phoneView, qrForPhone } from '../services/qr';
 import { exportPersonalData } from '../services/data-export';
 import { loginView, type LoginRow } from '../services/security';
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function loadProfile(q: Queryable, userId: string, companyId: string): Promise<AccountProfile> {
   const { rows } = await q.query<AccountProfile>(
@@ -65,7 +63,7 @@ export function accountRouter(db: Db, secret: string, now: () => Date, rt: Realt
     const body = parseBody(z.object({ email: z.string().max(254), password: z.string().max(200) }), req.body);
     const MSG = 'Не удалось сменить почту';
     const email = body.email.trim();
-    if (!EMAIL.test(email)) throw invalid(MSG, { email: 'Введите корректную почту' });
+    if (!isEmail(email)) throw invalid(MSG, { email: 'Введите корректную почту' });
     const cur = (await db.query<{ password_hash: string; email: string }>(`SELECT password_hash, email FROM users WHERE id = $1`, [actor.id])).rows[0]!;
     if (!(await checkPassword(body.password, cur.password_hash))) throw invalid(MSG, { password: 'Неверный пароль' });
     await db.tx(async (q) => {

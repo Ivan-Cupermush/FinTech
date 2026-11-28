@@ -6,9 +6,10 @@ import request from 'supertest';
 import sharp from 'sharp';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Attachment, ChatGallery, ChatHistory, ChatMessage, ChatStats, ChatSummary } from '@offix/core';
+import { createApp } from '../src/app';
 import { sweepDrafts } from '../src/services/attachments';
 import { reportPdf, speechLike, wav } from '../src/seed/demo-media';
-import { NOW, blobBytes, blobGone, blobHeld, recordingRealtime, setup, type Ctx } from './helpers';
+import { NOW, SECRET, blobBytes, blobGone, blobHeld, recordingRealtime, setup, type Ctx } from './helpers';
 
 type Who = keyof Ctx['demo']['users'];
 const API = '/api/v1';
@@ -73,6 +74,17 @@ const tmpEmpty = () => readdirSync(ctx.store.tmpDir).length === 0;
 const diskOf = (a: { id: string }) => ctx.db.query<{ storage_key: string; thumb_key: string | null }>(`SELECT storage_key, thumb_key FROM attachments WHERE id = $1`, [a.id]).then((r) => r.rows[0]!);
 
 describe('загрузка файлов', () => {
+  it('лимит загрузок применяется до обработки файла и отдельно для каждого сотрудника', async () => {
+    const app = createApp({ db: ctx.db, media: ctx.store, now: () => NOW, config: { jwtSecret: SECRET, corsOrigins: [] } });
+    const anna = await ctx.token('anna');
+    const olga = await ctx.token('olga');
+    const send = (token: string) => request(app).post(`${API}/files`).set('Authorization', `Bearer ${token}`);
+    for (let i = 0; i < 60; i++) await send(anna).expect(422);
+    const limited = await send(anna).expect(429);
+    expect(limited.body.error.code).toBe('RATE_LIMITED');
+    await send(olga).expect(422);
+  });
+
   it('фото: размеры, превью и подписанная ссылка', async () => {
     const a = await uploaded('anna', await png(640, 480), 'снимок.png', 'image/png');
     expect(a).toMatchObject({ kind: 'photo', width: 640, height: 480, uploaded_by: id('anna') });

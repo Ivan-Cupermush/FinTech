@@ -1,12 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, promises as fs } from 'node:fs';
+import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Router, type Request, type Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { formatBytes, isBlockedFile, isWaveform, type Attachment, type AvatarEntry } from '@offix/core';
 import { actorOf, type AuthedActor } from '../auth/auth';
 import type { Db, Queryable } from '../db/db';
 import { ApiError, forbidden, invalid, notFound } from '../http/errors';
+import { fileLimitOptions } from '../http/file-limits';
 import { idParam } from '../http/validate';
 import type { Realtime } from '../realtime/hub';
 import { deleteAttachments, type MediaCtx } from '../services/attachments';
@@ -134,8 +137,9 @@ export function sendBlob(req: Request, res: Response, blob: NonNullable<ReturnTy
  * что-либо (CSP sandbox, nosniff): даже если внутри окажется страница,
  * браузер её не запустит.
  */
-export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date): Router {
+export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date, enabled = true): Router {
   const r = Router();
+  const downloadLimit = rateLimit(fileLimitOptions(600, enabled, false));
 
   const sendPublic = (dir: 'avatars') => async (req: Request<{ name: string }>, res: import('express').Response) => {
     const name = String(req.params.name);
@@ -147,9 +151,9 @@ export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date): R
   };
   // Старые URL превью всегда закрыты, даже когда пользователь авторизован.
   r.get('/thumbs/:name', () => { throw notFound('Файл не найден'); });
-  r.get('/avatars/:name', sendPublic('avatars'));
+  r.get('/avatars/:name', downloadLimit, sendPublic('avatars'));
 
-  r.get('/:id/raw', async (req, res) => {
+  r.get('/:id/raw', downloadLimit, async (req, res) => {
     const id = idParam(req.params.id);
     const { e, u, s } = req.query;
     if (!store.verify(id, e, u, s, now().getTime())) throw new ApiError('FORBIDDEN', 'Ссылка на файл устарела — откройте файл ещё раз');
@@ -211,7 +215,12 @@ export function receive(store: MediaStore, field: string, opts: { imagesOnly?: b
         }
         if (err) return reject(err);
         if (!req.file) return reject(invalid('Не удалось загрузить файл', { file: 'Выберите файл' }));
-        resolve(req.file);
+        // Доверяем только сгенерированному имени внутри каталога загрузок.
+        const file = req.file;
+        if (!/^\d{1,16}-[a-f0-9]{24}\.part$/.test(file.filename)) return reject(new ApiError('BAD_REQUEST', 'Некорректная загрузка файла'));
+        const path = join(store.tmpDir, file.filename);
+        if (file.path !== path) return reject(new ApiError('BAD_REQUEST', 'Некорректная загрузка файла'));
+        resolve({ ...file, path });
       });
     });
 }
@@ -227,15 +236,16 @@ export function fixName(name: string): string {
  * черновиком (его видит только автор), а сообщение, задача или комментарий
  * затем прикрепляют его по id — так прогресс загрузки не мешает отправке.
  */
-export function filesRouter(db: Db, { store, now }: MediaCtx, rt: Realtime): Router {
+export function filesRouter(db: Db, { store, now }: MediaCtx, rt: Realtime, enabled = true): Router {
   const r = Router();
+  const uploadLimit = rateLimit(fileLimitOptions(60, enabled, true));
   const one = receive(store, 'file');
   const avatar = receive(store, 'file', { imagesOnly: true, maxBytes: Math.min(store.maxBytes, 20 * 1024 * 1024) });
 
   // ------------------------------------------------------------ фото профиля (до /:id)
 
   /** Фото профиля: квадрат 512 px без метаданных. Прежнее фото удаляется. */
-  r.post('/avatar', async (req, res) => {
+  r.post('/avatar', uploadLimit, async (req, res) => {
     const actor = actorOf(req);
     const file = await avatar(req, res);
     try {
@@ -277,7 +287,7 @@ export function filesRouter(db: Db, { store, now }: MediaCtx, rt: Realtime): Rou
 
   // ------------------------------------------------------------ вложения
 
-  r.post('/', async (req, res) => {
+  r.post('/', uploadLimit, async (req, res) => {
     const actor = actorOf(req);
     const file = await one(req, res);
     try {

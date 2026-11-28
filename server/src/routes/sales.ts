@@ -1,5 +1,7 @@
 import { promises as fs } from 'node:fs';
 import { Router, type Request, type Response } from 'express';
+import rateLimit from 'express-rate-limit';
+import { fileLimitOptions } from '../http/file-limits';
 import { z } from 'zod';
 import {
   buildKpiSheet,
@@ -156,8 +158,9 @@ function readSheets(buf: Buffer, name: string): SheetData[] {
  * месяц с правилами факта и выплаты, отчёты 1С, файлы KPI, продажи из Excel,
  * списки клиентов, сопоставление менеджеров и KPI целей из продаж.
  */
-export function salesRouter(db: Db, media: MediaCtx): Router {
+export function salesRouter(db: Db, media: MediaCtx, enabled = true): Router {
   const r = Router();
+  const importLimit = rateLimit(fileLimitOptions(20, enabled, true));
   const { store, now } = media;
   const upload = receive(store, 'file', { maxBytes: Math.min(store.maxBytes, FILE_BYTES) });
 
@@ -514,7 +517,7 @@ export function salesRouter(db: Db, media: MediaCtx): Router {
   }
 
   /** Шаг 1: файл → таблица и предложенные колонки. Ничего не записывается, пока человек не подтвердит. */
-  r.post('/entries/import', async (req, res) => {
+  r.post('/entries/import', importLimit, async (req, res) => {
     const actor = actorOf(req);
     const data = await withFile(req, res, async (file, buf) => {
       const acc = await salesAccess(db, actor);
@@ -580,7 +583,7 @@ export function salesRouter(db: Db, media: MediaCtx): Router {
 
   // ------------------------------------------------------------ отчёты 1С
 
-  r.post('/reports', async (req, res) => {
+  r.post('/reports', importLimit, async (req, res) => {
     const actor = actorOf(req);
     const data = await withFile(req, res, async (file, buf) => {
       const acc = await salesAccess(db, actor);
@@ -804,7 +807,7 @@ export function salesRouter(db: Db, media: MediaCtx): Router {
   });
 
   /** Список клиентов из файла: первая текстовая ячейка каждой строки, без заголовков. */
-  r.post('/lists/file', async (req, res) => {
+  r.post('/lists/file', importLimit, async (req, res) => {
     const actor = actorOf(req);
     const data = await withFile(req, res, async (file, buf) => {
       const acc = await salesAccess(db, actor);
@@ -846,7 +849,7 @@ export function salesRouter(db: Db, media: MediaCtx): Router {
    * правила), иначе показатели сохраняются. Один лист — сотрудник из user_id
    * или найденный по имени; несколько листов — каждый по своему имени.
    */
-  r.post('/kpi-files', async (req, res) => {
+  r.post('/kpi-files', importLimit, async (req, res) => {
     const actor = actorOf(req);
     const result = await withFile(req, res, async (file, buf) => {
       const acc = await salesAccess(db, actor);

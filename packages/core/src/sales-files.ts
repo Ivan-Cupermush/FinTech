@@ -338,7 +338,7 @@ function value(v: unknown): { n: number | null; yesNo: boolean } {
 /** «Лимонад 0,5 - 4 ТТ (3) X» → позиция «Лимонад 0,5», нужно 4 точки, по файлу 3, не выполнено. */
 export function parseKpiItem(text: string): KpiItem {
   const s = text.replace(/\s+/g, ' ').trim();
-  const m = s.match(/^(.*?)\s*[-–—]\s*(\d+)\s*тт\.?\s*(?:\((\d+)\))?\s*([vxх✓✔✗✘+])?\s*$/i);
+  const m = s.match(/^(.*?) ?[-–—] ?(\d+) ?тт\.?(?: ?\((\d+)\))?(?: ?([vxх✓✔✗✘+]))?$/i);
   if (!m) {
     const mark = s.match(/\s([vxх✓✔✗✘+])$/i);
     return { name: mark ? s.slice(0, -2).trim() : s, need: 1, file_count: null, file_done: mark ? /[v✓✔+]/i.test(mark[1]!) : null };
@@ -452,7 +452,9 @@ export function parseKpiSheet(rows: readonly unknown[][]): KpiFile {
 
   const metrics: KpiMetric[] = drafts
     .map((m): KpiMetric => {
-      const name = m.name.replace(/[:\s]+$/, '');
+      let end = m.name.length;
+      while (end > 0 && /[:\s]/.test(m.name[end - 1]!)) end--;
+      const name = m.name.slice(0, end);
       const kind = salesKindOf(name, m.fixed);
       let plan = m.plan ?? 0;
       let fact = m.fact;
