@@ -48,8 +48,12 @@ const HEADER_HINTS: [PeopleField, RegExp][] = [
   ['role', /(роль|role|права|доступ)/],
 ];
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const isEmail = (s: string) => EMAIL_RE.test(s.trim());
+export function isEmail(s: string): boolean {
+  const email = s.trim();
+  const at = email.indexOf('@');
+  const dot = email.lastIndexOf('.');
+  return at > 0 && dot > at + 1 && dot < email.length - 1 && at === email.lastIndexOf('@') && !/\s/.test(email);
+}
 
 const emptyMapping = (): PeopleMapping => ({ last_name: -1, first_name: -1, middle_name: -1, name: -1, email: -1, position: -1, unit: -1, manager: -1, role: -1 });
 
@@ -117,7 +121,7 @@ export function parseRole(raw: string | undefined): CompanyRole | null | undefin
 /** «Институт экономики / Кафедра финансов» → ['Институт экономики', 'Кафедра финансов']. */
 export function splitUnitPath(raw: string | undefined): string[] {
   return (raw ?? '')
-    .split(/\s*(?:\/|>|→|\\|»|\|)\s*/)
+    .split(/[\/>→\\»|]/)
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 }

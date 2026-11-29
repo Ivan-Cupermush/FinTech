@@ -76,20 +76,46 @@ export function parseInline(src: string): Inline[] {
     if (kind === 'text' && last?.kind === 'text') last.text += text;
     else out.push({ kind, text });
   };
-  const re = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[([^\]]+)\]\(([^)\s]+)\)/g;
-  let pos = 0;
-  for (let m = re.exec(src); m; m = re.exec(src)) {
-    push('text', src.slice(pos, m.index));
-    if (m[1] !== undefined) push('code', m[1]);
-    else if (m[2] !== undefined) push('bold', m[2]);
-    else if (m[3] !== undefined) push('italic', m[3]);
-    else if (m[4] !== undefined) push('italic', m[4]);
-    else {
-      const href = safeHref(m[6]!);
-      if (href) out.push({ kind: 'link', text: m[5]!, href });
-      else push('text', m[5]!);
+  // При незакрытой ссылке каждый '[' мог заново просматривать остаток строки.
+  // Запоминаем подходящий конец ссылки для каждой закрывающей скобки одним проходом.
+  let nextStop = -1;
+  let nextBracket = -1;
+  let nextLinkEnd = -1;
+  const linkAt = new Map<number, { labelEnd: number; end: number }>();
+  for (let i = src.length - 1; i >= 0; i--) {
+    const ch = src[i];
+    if (ch === '[' && nextBracket > i + 1 && nextLinkEnd !== -1) linkAt.set(i, { labelEnd: nextBracket, end: nextLinkEnd });
+    if (ch === ']') {
+      nextBracket = i;
+      nextLinkEnd = src[i + 1] === '(' && nextStop > i + 2 && src[nextStop] === ')' ? nextStop : -1;
     }
-    pos = m.index + m[0].length;
+    if (ch === ')' || /\s/.test(ch!)) nextStop = i;
+  }
+  let pos = 0;
+  for (let i = 0; i < src.length;) {
+    const ch = src[i]!;
+    const link = linkAt.get(i);
+    if (link) {
+      push('text', src.slice(pos, i));
+      const label = src.slice(i + 1, link.labelEnd);
+      const href = safeHref(src.slice(link.labelEnd + 2, link.end));
+      if (href) out.push({ kind: 'link', text: label, href });
+      else push('text', label);
+      pos = i = link.end + 1;
+      continue;
+    }
+    if (ch === '`' || ch === '*' || ch === '_') {
+      const bold = ch === '*' && src[i + 1] === '*';
+      const start = i + (bold ? 2 : 1);
+      const end = src.indexOf(ch, start);
+      if (end > start && (bold ? src[end + 1] === '*' : ch === '`' || !/\s/.test(src[start]!))) {
+        push('text', src.slice(pos, i));
+        push(bold ? 'bold' : ch === '`' ? 'code' : 'italic', src.slice(start, end));
+        pos = i = end + (bold ? 2 : 1);
+        continue;
+      }
+    }
+    i++;
   }
   push('text', src.slice(pos));
   return out;

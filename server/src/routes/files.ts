@@ -1,12 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, promises as fs } from 'node:fs';
+import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Router, type Request, type Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { formatBytes, isBlockedFile, isWaveform, type Attachment, type AvatarEntry } from '@offix/core';
 import { actorOf, type AuthedActor } from '../auth/auth';
 import type { Db, Queryable } from '../db/db';
 import { ApiError, forbidden, invalid, notFound } from '../http/errors';
+import { fileLimitOptions } from '../http/file-limits';
 import { idParam } from '../http/validate';
 import type { Realtime } from '../realtime/hub';
 import { deleteAttachments, type MediaCtx } from '../services/attachments';
@@ -134,8 +137,9 @@ export function sendBlob(req: Request, res: Response, blob: NonNullable<ReturnTy
  * что-либо (CSP sandbox, nosniff): даже если внутри окажется страница,
  * браузер её не запустит.
  */
-export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date): Router {
+export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date, enabled = true): Router {
   const r = Router();
+  const downloadLimit = rateLimit(fileLimitOptions(600, enabled, false));
 
   const sendPublic = (dir: 'avatars') => async (req: Request<{ name: string }>, res: import('express').Response) => {
     const name = String(req.params.name);
@@ -147,9 +151,9 @@ export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date): R
   };
   // Старые URL превью всегда закрыты, даже когда пользователь авторизован.
   r.get('/thumbs/:name', () => { throw notFound('Файл не найден'); });
-  r.get('/avatars/:name', sendPublic('avatars'));
+  r.get('/avatars/:name', downloadLimit, sendPublic('avatars'));
 
-  r.get('/:id/raw', async (req, res) => {
+  r.get('/:id/raw', downloadLimit, async (req, res) => {
     const id = idParam(req.params.id);
     const { e, u, s } = req.query;
     if (!store.verify(id, e, u, s, now().getTime())) throw new ApiError('FORBIDDEN', 'Ссылка на файл устарела — откройте файл ещё раз');
@@ -189,21 +193,24 @@ export function filesPublicRouter(db: Db, store: MediaStore, now: () => Date): R
 /** multer → промис: ошибки размера и типа становятся понятными ответами API. */
 export function receive(store: MediaStore, field: string, opts: { imagesOnly?: boolean; maxBytes?: number } = {}) {
   const maxBytes = opts.maxBytes ?? store.maxBytes;
-  const upload = multer({
-    storage: multer.diskStorage({
-      destination: store.tmpDir,
-      filename: (_req, _file, cb) => cb(null, `${Date.now()}-${randomBytes(12).toString('hex')}.part`),
-    }),
-    limits: { fileSize: maxBytes, files: 1, fields: 10, fieldSize: 4096, parts: 12 },
-    fileFilter: (_req, file, cb) => {
-      file.originalname = fixName(file.originalname);
-      if (isBlockedFile(file.originalname, file.mimetype)) return cb(invalid('Не удалось загрузить файл', { file: 'Такой тип файла загрузить нельзя: страницы, скрипты и программы запрещены' }));
-      if (opts.imagesOnly && !file.mimetype.startsWith('image/')) return cb(invalid('Не удалось загрузить фото', { file: 'Выберите фото в формате JPG или PNG' }));
-      cb(null, true);
-    },
-  }).single(field);
-  return (req: Request, res: import('express').Response) =>
-    new Promise<Express.Multer.File>((resolve, reject) => {
+  return (req: Request, res: Response) => {
+    // Имя для диска создаём сами. Исходное имя нужно только для отображения и определения типа.
+    const filename = `${Date.now()}-${randomBytes(12).toString('hex')}.part`;
+    const path = join(store.tmpDir, filename);
+    const upload = multer({
+      storage: multer.diskStorage({
+        destination: store.tmpDir,
+        filename: (_req, _file, cb) => cb(null, filename),
+      }),
+      limits: { fileSize: maxBytes, files: 1, fields: 10, fieldSize: 4096, parts: 12 },
+      fileFilter: (_req, file, cb) => {
+        file.originalname = fixName(file.originalname);
+        if (isBlockedFile(file.originalname, file.mimetype)) return cb(invalid('Не удалось загрузить файл', { file: 'Такой тип файла загрузить нельзя: страницы, скрипты и программы запрещены' }));
+        if (opts.imagesOnly && !file.mimetype.startsWith('image/')) return cb(invalid('Не удалось загрузить фото', { file: 'Выберите фото в формате JPG или PNG' }));
+        cb(null, true);
+      },
+    }).single(field);
+    return new Promise<Express.Multer.File>((resolve, reject) => {
       upload(req, res, (err: unknown) => {
         if (err instanceof multer.MulterError) {
           if (err.code === 'LIMIT_FILE_SIZE') return reject(new ApiError('PAYLOAD_TOO_LARGE', `Файл больше ${formatBytes(maxBytes)}`));
@@ -211,9 +218,12 @@ export function receive(store: MediaStore, field: string, opts: { imagesOnly?: b
         }
         if (err) return reject(err);
         if (!req.file) return reject(invalid('Не удалось загрузить файл', { file: 'Выберите файл' }));
-        resolve(req.file);
+        const file = req.file;
+        if (file.path !== path) return reject(new ApiError('BAD_REQUEST', 'Некорректная загрузка файла'));
+        resolve({ ...file, path });
       });
     });
+  };
 }
 
 /** multer читает имя файла как latin1 — русские имена превращаются в кракозябры. */
@@ -227,15 +237,16 @@ export function fixName(name: string): string {
  * черновиком (его видит только автор), а сообщение, задача или комментарий
  * затем прикрепляют его по id — так прогресс загрузки не мешает отправке.
  */
-export function filesRouter(db: Db, { store, now }: MediaCtx, rt: Realtime): Router {
+export function filesRouter(db: Db, { store, now }: MediaCtx, rt: Realtime, enabled = true): Router {
   const r = Router();
+  const uploadLimit = rateLimit(fileLimitOptions(60, enabled, true));
   const one = receive(store, 'file');
   const avatar = receive(store, 'file', { imagesOnly: true, maxBytes: Math.min(store.maxBytes, 20 * 1024 * 1024) });
 
   // ------------------------------------------------------------ фото профиля (до /:id)
 
   /** Фото профиля: квадрат 512 px без метаданных. Прежнее фото удаляется. */
-  r.post('/avatar', async (req, res) => {
+  r.post('/avatar', uploadLimit, async (req, res) => {
     const actor = actorOf(req);
     const file = await avatar(req, res);
     try {
@@ -277,7 +288,7 @@ export function filesRouter(db: Db, { store, now }: MediaCtx, rt: Realtime): Rou
 
   // ------------------------------------------------------------ вложения
 
-  r.post('/', async (req, res) => {
+  r.post('/', uploadLimit, async (req, res) => {
     const actor = actorOf(req);
     const file = await one(req, res);
     try {

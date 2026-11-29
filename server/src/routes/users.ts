@@ -1,11 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { canManageOrg, COMPANY_ROLES, PEOPLE_IMPORT_MAX_ROWS, passwordError, SalesFileError, tempPassword, type PeopleMapping } from '@offix/core';
+import { canManageOrg, COMPANY_ROLES, isEmail, PEOPLE_IMPORT_MAX_ROWS, passwordError, SalesFileError, tempPassword, type PeopleMapping } from '@offix/core';
 import { actorOf, hashPassword, revokeSessions } from '../auth/auth';
 import type { Db } from '../db/db';
 import { noRealtime, type Realtime } from '../realtime/hub';
 import { conflict, forbidden, invalid, notFound } from '../http/errors';
+import { fileLimitOptions } from '../http/file-limits';
 import { idParam, isUuid, parseBody } from '../http/validate';
 import { audit } from '../services/audit';
 import { loadModules } from '../services/modules';
@@ -16,11 +18,11 @@ import { planForCompany, runPeopleImport } from '../services/people-import';
 import { tableText } from '../services/xlsx';
 import { promises as fs } from 'node:fs';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const IMPORT_FILE_BYTES = 10 * 1024 * 1024;
 
-export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStore, now: () => Date = () => new Date()): Router {
+export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStore, now: () => Date = () => new Date(), enabled = true): Router {
   const r = Router();
+  const importLimit = rateLimit(fileLimitOptions(20, enabled, true));
 
   r.get('/me', async (req, res) => {
     const actor = actorOf(req);
@@ -61,7 +63,7 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
    * Импорт сотрудников из Excel или CSV, шаг 1: файл → текст таблицы. Дальше
    * её разбирает тот же parseTable, что и вставку из буфера обмена.
    */
-  r.post('/import/table', async (req, res) => {
+  r.post('/import/table', importLimit, async (req, res) => {
     const actor = actorOf(req);
     if (!canManageOrg(actor)) throw forbidden('Загружать сотрудников может администратор');
     if (!store) throw invalid('Загрузка файлов выключена', { file: 'Вставьте таблицу из Excel через буфер обмена' });
@@ -121,7 +123,7 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
       req.body,
     );
     const errors: Record<string, string> = {};
-    if (!EMAIL.test(body.email.trim())) errors.email = 'Введите корректную почту';
+    if (!isEmail(body.email)) errors.email = 'Введите корректную почту';
     if (!body.display_name.trim()) errors.display_name = 'Введите имя сотрудника';
     if (body.role === 'owner' && actor.role !== 'owner') errors.role = 'Назначить владельца может только владелец';
     if ((body.unit_ids ?? []).some((u) => !isUuid(u))) errors.unit_ids = 'Подразделение не найдено';

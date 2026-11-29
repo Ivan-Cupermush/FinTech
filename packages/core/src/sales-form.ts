@@ -95,7 +95,7 @@ export function parseStepsText(text: string): { steps: { from: number; k: number
   const steps: { from: number; k: number }[] = [];
   const rows = lines(text);
   for (let i = 0; i < rows.length; i++) {
-    const m = rows[i]!.match(/^(?:от\s*)?(\d+(?:[.,]\d+)?)\s*%?\s*(?:[:=—–→-]|\s)\s*(?:×|x|х|к)?\s*(\d+(?:[.,]\d+)?)$/i);
+    const m = rows[i]!.match(/^(?:от ?)?(\d+(?:[.,]\d+)?)(?: ?%)?(?: ?[:=—–→-] ?| )(?:[×xхк] ?)?(\d+(?:[.,]\d+)?)$/i);
     if (!m) return { steps: [], error: `Строка ${i + 1}: напишите «процент плана: коэффициент», например «90: 0,5»` };
     steps.push({ from: parseNum(m[1]!), k: parseNum(m[2]!) });
   }
@@ -109,7 +109,7 @@ export const itemsText = (items: readonly { name: string; need: number }[]) => i
 export function parseItemsText(text: string): { items: { name: string; need: number }[]; error: string | null } {
   const items: { name: string; need: number }[] = [];
   for (const row of lines(text)) {
-    const m = row.match(/^(.*?)\s*[:—–-]\s*(\d+)\s*(?:тт|точ[а-я]*|кл\.?)?$/i);
+    const m = row.match(/^(.*?) ?[:—–-] ?(\d+)(?: ?(?:тт|точ[а-я]*|кл\.?))?$/i);
     const name = (m ? m[1]! : row).trim();
     const need = m ? Number(m[2]) : 1;
     if (!name) return { items: [], error: 'У каждой позиции должно быть название' };

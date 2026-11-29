@@ -43,7 +43,7 @@ function Preview({ file, kind }: { file: File; kind: Item['kind'] }) {
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [file, kind]);
-  if (!url) return <FileIcon name={file.name} />;
+  if (!url?.startsWith('blob:')) return <FileIcon name={file.name} />;
   return kind === 'video' ? <video className="attach-thumb" src={url} muted playsInline preload="metadata" /> : <img className="attach-thumb" src={url} alt="" />;
 }
 
@@ -184,7 +184,7 @@ export function AttachDialog({
         <div className="attach-grid" role="list" aria-label="Файлы к отправке">
           {items.map((x) => (
             <div key={x.key} role="listitem" className={`attach-item ${x.error ? 'is-error' : ''} ${x.att ? 'is-done' : ''}`} style={{ '--p': x.att ? 1 : x.progress } as CSSProperties}>
-              {asFile ? <FileIcon name={x.file.name} /> : <Preview file={x.file} kind={x.kind} />}
+              {asFile || x.error ? <FileIcon name={x.file.name} /> : <Preview file={x.file} kind={x.kind} />}
               <span className="attach-text">
                 <span className="clip attach-name">{x.file.name}</span>
                 <span className={x.error ? 'attach-err' : 'faint'}>{x.error ?? (x.att ? formatBytes(x.att.size) : `${formatBytes(x.file.size)} · ${Math.round(x.progress * 100)}%`)}</span>

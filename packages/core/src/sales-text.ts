@@ -134,6 +134,9 @@ export function productWords(value: unknown): string[] {
 
 function distance(a: string, b: string): number {
   if (a === b) return 0;
+  // Для длинных слов оставляем точное совпадение и сравнение префиксов.
+  // Нечёткое сравнение нужно только для коротких названий.
+  if (a.length > 128 || b.length > 128) return Infinity;
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     let diag = prev[0]!;

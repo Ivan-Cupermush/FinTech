@@ -118,7 +118,7 @@ export function knowledgeDocType(name: string, mime = ''): KnowledgeDocType | nu
 
 /** Заголовок документа из имени файла: «Регламент_приёмки-v2.docx» → «Регламент приёмки v2». */
 export function titleFromFileName(name: string): string {
-  const base = name.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s*-\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const base = name.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();
   const t = base || 'Документ';
   return t.length > KNOWLEDGE_LIMITS.title ? `${t.slice(0, KNOWLEDGE_LIMITS.title - 1).trimEnd()}…` : t;
 }

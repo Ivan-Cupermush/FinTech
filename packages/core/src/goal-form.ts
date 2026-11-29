@@ -46,7 +46,7 @@ export const emptyForm = (): GoalFormState => ({
 export function parseNumber(s: string): number | null {
   const t = s.replace(/\s| /g, '').replace(',', '.');
   if (!t) return null;
-  if (!/^[-−]?\d*\.?\d+$/.test(t)) return NaN;
+  if (!/^[-−]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(t)) return NaN;
   return Number(t.replace('−', '-'));
 }
 

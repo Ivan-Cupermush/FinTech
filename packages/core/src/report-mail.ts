@@ -1,4 +1,4 @@
-import { formatDate } from './format';
+import { formatDate, stripTrailingSlashes } from './format';
 import { formatHours } from './metrics';
 import { HEALTH_LABELS, REPORT_PERIOD_LABELS, kpiLine, reportObservationLabel, reportPeriodText, type GoalHealth, type Report, type ReportPeriod } from './report';
 import { plural } from './units';
@@ -128,7 +128,7 @@ const HEALTH_COLOR: Record<GoalHealth, string> = { critical: C.bad, warning: C.w
  */
 export function reportMailHtml(r: Report, opts: { appUrl?: string } = {}): string {
   const e = escapeHtml;
-  const base = opts.appUrl?.replace(/\/+$/, '');
+  const base = opts.appUrl === undefined ? undefined : stripTrailingSlashes(opts.appUrl);
   const h = r.headline;
   const p: string[] = [];
   const h2 = (t: string) => `<h2 style="margin:28px 0 10px;font-size:12px;line-height:16px;letter-spacing:.06em;text-transform:uppercase;color:${C.ink3};font-weight:600">${e(t)}</h2>`;

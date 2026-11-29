@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { PRIVACY_VERSION, lockoutWait, passwordError } from '@offix/core';
+import { PRIVACY_VERSION, isEmail, lockoutWait, passwordError } from '@offix/core';
 import { checkPassword, hashPassword, issueToken } from '../auth/auth';
 import type { Db } from '../db/db';
 import { ApiError, invalid } from '../http/errors';
@@ -9,7 +9,6 @@ import { parseBody } from '../http/validate';
 import { audit } from '../services/audit';
 import { loginLockout, recordLogin } from '../services/security';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Публичная заглушка с той же стоимостью bcrypt, что у паролей пользователей.
 // Сравнение с ней выравнивает работу входа для незарегистрированной почты.
 const MISSING_ACCOUNT_HASH = '$2b$10$/QvnnmhHtf0ADBNPZYLOsOpxeQp1BcfvNzBVhOSVR2O39bCpoiMmG';
@@ -102,7 +101,7 @@ export function authRouter(db: Db, secret: string, opts: { rateLimit?: boolean; 
     else if (body.company_name.trim().length > 150) errors.company_name = 'Название — не длиннее 150 символов';
     if (!body.display_name.trim()) errors.display_name = 'Как вас зовут?';
     else if (body.display_name.trim().length > 120) errors.display_name = 'Имя — не длиннее 120 символов';
-    if (!EMAIL.test(body.email.trim())) errors.email = 'Введите корректную почту';
+    if (!isEmail(body.email)) errors.email = 'Введите корректную почту';
     {
       const pe = passwordError(body.password, { email: body.email.trim() });
       if (pe) errors.password = pe;

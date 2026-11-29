@@ -19,6 +19,7 @@ import {
 import { actorOf, type AuthedActor } from '../auth/auth';
 import type { Db, Queryable } from '../db/db';
 import { forbidden, invalid, notFound } from '../http/errors';
+import { fileLimitOptions } from '../http/file-limits';
 import { idParam, isUuid, parseBody } from '../http/validate';
 import { deleteAttachments, type MediaCtx } from '../services/attachments';
 import { canEditKnowledgeDoc, canManageKnowledge, visibleGoalIds, type KnowledgeService } from '../services/knowledge';
@@ -150,6 +151,7 @@ async function redactSources(q: Queryable, actor: AuthedActor, rows: Pick<Messag
  */
 export function knowledgeRouter(db: Db, media: MediaCtx, kb: KnowledgeService, opts: { rateLimit?: boolean } = {}): Router {
   const r = Router();
+  const uploadLimit = rateLimit(fileLimitOptions(20, opts.rateLimit !== false, true));
   const { store, now } = media;
   const upload = receive(store, 'file', { maxBytes: Math.min(store.maxBytes, KNOWLEDGE_LIMITS.docBytes) });
 
@@ -253,7 +255,7 @@ export function knowledgeRouter(db: Db, media: MediaCtx, kb: KnowledgeService, o
     res.json({ data: { doc: d, chunks: rows } });
   });
 
-  r.post('/docs', async (req, res) => {
+  r.post('/docs', uploadLimit, async (req, res) => {
     const actor = actorOf(req);
     if (actor.role === 'observer') throw forbidden('Наблюдатель не может загружать документы');
     const file = await upload(req, res);

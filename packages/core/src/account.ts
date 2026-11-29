@@ -5,6 +5,7 @@
  */
 
 import type { CompanyRole } from './access';
+import { stripTrailingSlashes } from './format';
 
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
@@ -175,9 +176,8 @@ export type QrPollResult =
  * Ссылки в QR-кодах offix — обычные адреса сайта: камера телефона без
  * приложения откроет их в браузере, а приложение узнает и откроет у себя.
  */
-export const qrLoginUrl = (origin: string, token: string) => `${trimSlash(origin)}/qr/${token}`;
-export const profileUrl = (origin: string, userId: string) => `${trimSlash(origin)}/app/people/${userId}`;
-const trimSlash = (s: string) => s.replace(/\/+$/, '');
+export const qrLoginUrl = (origin: string, token: string) => `${stripTrailingSlashes(origin)}/qr/${token}`;
+export const profileUrl = (origin: string, userId: string) => `${stripTrailingSlashes(origin)}/app/people/${userId}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

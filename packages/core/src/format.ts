@@ -62,3 +62,9 @@ export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).map((p) => p.match(/[\p{L}\p{N}]/u)?.[0]).filter((c): c is string => !!c);
   return parts.slice(0, 2).join('').toUpperCase() || '?';
 }
+/** Убирает завершающие косые черты за один проход от конца. */
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}

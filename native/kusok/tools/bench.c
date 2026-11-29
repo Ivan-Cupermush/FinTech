@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 #define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
 #include <ftw.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -349,10 +351,28 @@ static void bench_open(void)
 	double ti = now() - t;
 	kusok_close(ks);
 	/* убрали индексы — открытие обходит pack */
-	char cmd[4200];
-	snprintf(cmd, sizeof(cmd), "rm -f %s/packs/*.idx", dir);
-	if (system(cmd))
-		die("rm", KUSOK_EIO);
+	char packs_path[4200];
+	int written = snprintf(packs_path, sizeof(packs_path), "%s/packs", dir);
+	if (written < 0 || (size_t)written >= sizeof(packs_path))
+		die("packs path", KUSOK_EIO);
+	DIR *packs = opendir(packs_path);
+	if (!packs)
+		die("opendir packs", KUSOK_EIO);
+	for (;;) {
+		errno = 0;
+		struct dirent *entry = readdir(packs);
+		if (!entry) {
+			if (errno)
+				die("readdir packs", KUSOK_EIO);
+			break;
+		}
+		size_t len = strlen(entry->d_name);
+		if (len >= 4 && !strcmp(entry->d_name + len - 4, ".idx") &&
+		    unlinkat(dirfd(packs), entry->d_name, 0) != 0)
+			die("unlink index", KUSOK_EIO);
+	}
+	if (closedir(packs) != 0)
+		die("closedir packs", KUSOK_EIO);
 	t = now();
 	if ((rc = kusok_open(dir, &o, &ks)))
 		die("open", rc);
