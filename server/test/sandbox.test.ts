@@ -68,6 +68,20 @@ describe('песочница для жюри', () => {
     }
   });
 
+  it('новый сотрудник устанавливает пароль по приглашению и входит в песочницу', async () => {
+    const app = appFor(db);
+    const owner = await login(app, 'rector');
+    expect(owner.status).toBe(200);
+    const invite = await request(app).post(`${API}/users`)
+      .set('Authorization', 'Bearer ' + owner.body.data.token)
+      .send({ email: 'invited@example.test', display_name: 'Новый сотрудник' });
+    expect(invite.status).toBe(201);
+    const token = (invite.body.data.setup_path as string).split('#')[1];
+    const password = 'warm-elm-setup-95';
+    expect((await request(app).post(`${API}/auth/setup-password`).send({ token, password })).status).toBe(204);
+    expect((await request(app).post(`${API}/auth/login`).send({ email: 'invited@example.test', password })).status).toBe(200);
+  });
+
   it('без песочницы список пуст, и вход по таким логинам — обычный', async () => {
     const r = await request(appFor(db, false)).get(`${API}/auth/sandbox`);
     expect(r.body.data).toEqual({ enabled: false, company_name: null, people: [], registration_enabled: true });
