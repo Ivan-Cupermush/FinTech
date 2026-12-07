@@ -37,8 +37,8 @@ export function authRouter(db: Db, secret: string, opts: { rateLimit?: boolean; 
   r.post('/login', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const { email, password } = parseBody(z.object({ email: z.string().max(254), password: z.string().max(200) }), req.body);
-    const { rows } = await db.query<{ id: string; password_hash: string; display_name: string; company_id: string; company_name: string; role: string; active: boolean }>(
-      `SELECT u.id, u.password_hash, u.display_name, u.active, m.company_id, c.name AS company_name, m.role
+    const { rows } = await db.query<{ id: string; password_hash: string; display_name: string; company_id: string; company_name: string; role: string; active: boolean; password_changed_at: Date | null }>(
+      `SELECT u.id, u.password_hash, u.display_name, u.active, u.password_changed_at, m.company_id, c.name AS company_name, m.role
          FROM users u JOIN company_members m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
         WHERE lower(u.email) = lower($1) AND u.anonymized_at IS NULL ORDER BY m.joined_at LIMIT 1`,
       [email.trim()],
@@ -46,7 +46,8 @@ export function authRouter(db: Db, secret: string, opts: { rateLimit?: boolean; 
     const user = rows[0];
     const BAD = 'Неверная почта или пароль';
     // Одинаковый ответ для «нет такого» и «не тот пароль».
-    if (!user || (user.company_name === opts.demoCompany && !opts.lockoutExempt?.(email.trim()))) {
+    const legacyDemo = user?.company_name === opts.demoCompany && user?.password_changed_at === null && /@offix\.demo$/i.test(email.trim());
+    if (!user || legacyDemo) {
       await checkPassword(password, MISSING_ACCOUNT_HASH);
       throw new ApiError('UNAUTHORIZED', BAD);
     }
