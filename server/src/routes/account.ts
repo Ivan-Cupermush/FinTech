@@ -69,7 +69,7 @@ export function accountRouter(db: Db, secret: string, now: () => Date, rt: Realt
     await db.tx(async (q) => {
       const dup = await q.query(`SELECT 1 FROM users WHERE lower(email) = lower($1) AND id <> $2`, [email, actor.id]);
       if (dup.rows.length) throw invalid(MSG, { email: 'Эта почта уже занята' });
-      await q.query(`UPDATE users SET email = $2 WHERE id = $1`, [actor.id, email]);
+      await q.query(`UPDATE users SET email = $2, password_setup_hash = NULL, password_setup_expires_at = NULL WHERE id = $1`, [actor.id, email]);
       await audit(q, { company_id: actor.company_id, entity_type: 'member', entity_id: actor.id, actor_id: actor.id, event_type: 'account.email_changed', old_values: { email: cur.email }, new_values: { email } });
     });
     res.json({ data: await loadProfile(db, actor.id, actor.company_id) });
@@ -89,7 +89,7 @@ export function accountRouter(db: Db, secret: string, now: () => Date, rt: Realt
     if (err) throw invalid(MSG, { new_password: err });
     const hash = await hashPassword(body.new_password);
     const token = await db.tx(async (q) => {
-      await q.query(`UPDATE users SET password_hash = $2, password_changed_at = $3 WHERE id = $1`, [actor.id, hash, now().toISOString()]);
+      await q.query(`UPDATE users SET password_hash = $2, password_changed_at = $3, password_setup_hash = NULL, password_setup_expires_at = NULL WHERE id = $1`, [actor.id, hash, now().toISOString()]);
       await revokeSessions(q, actor.id);
       await audit(q, { company_id: actor.company_id, entity_type: 'member', entity_id: actor.id, actor_id: actor.id, event_type: 'account.password_changed' });
       return issueToken(q, secret, actor.id, actor.company_id);

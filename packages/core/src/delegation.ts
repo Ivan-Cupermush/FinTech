@@ -143,7 +143,7 @@ export function canChangeFunctions(ctx: DelegationContext, actorId: string, targ
   if (target === 'observer') return 'Наблюдатель только смотрит — функции ему не включают';
   const actor = ctx.roles.get(actorId);
   if (isAdminRole(actor)) return null;
-  if (actor === 'observer' || !managersOf(ctx.units, ctx.memberships, targetId).has(actorId)) return 'Менять функции можно только своим подчинённым';
+  if (actor !== 'manager' || target !== 'member' || !managersOf(ctx.units, ctx.memberships, targetId).has(actorId)) return 'Менять функции можно только своим подчинённым';
   return null;
 }
 

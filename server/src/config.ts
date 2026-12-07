@@ -49,6 +49,7 @@ export interface Config {
    * интеграции ходят только в поддельные 1С и Moodle. Без флага ничего этого нет.
    */
   sandbox: boolean;
+  registrationEnabled: boolean;
   /** Дата «сегодня» для тестов и демо; в продакшене — системная. */
   now?: () => Date;
 }
@@ -100,6 +101,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     uploads: loadUploadsConfig(env),
     webDist: resolveWebDist(env),
     sandbox: env.OFFIX_SANDBOX === '1',
+    registrationEnabled: env.OFFIX_OPEN_REGISTRATION === '1' || env.NODE_ENV !== 'production',
     mail: {
       enabled: env.REPORT_MAIL_ENABLED === '1' && !!env.SMTP_URL && !!env.MAIL_FROM,
       smtpUrl: env.SMTP_URL || undefined,

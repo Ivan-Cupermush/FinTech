@@ -1,6 +1,8 @@
 import compression from 'compression';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import rateLimitMiddleware from 'express-rate-limit';
+import { isIP } from 'node:net';
 import { requireAuth } from './auth/auth';
 import { loadUploadsConfig, type Config, type UploadsConfig } from './config';
 import type { Db } from './db/db';
@@ -8,6 +10,7 @@ import { errorHandler, notFound } from './http/errors';
 import { siteRouter } from './http/site';
 import { buildVersion } from './services/version';
 import type { FetchLike } from './services/integrations';
+import { fetchIntegration } from './services/integration-http';
 import { noRealtime, type Realtime } from './realtime/hub';
 import { messagePushHook } from './services/chat-jobs';
 import type { PushSender } from './services/push';
@@ -32,7 +35,7 @@ import { tasksRouter } from './routes/tasks';
 import { functionsRouter } from './routes/functions';
 import { companyRouter } from './routes/company';
 import { requireModule } from './services/modules';
-import { sandboxGuard, sandboxInfo } from './seed/sandbox';
+import { isSandboxLogin, SANDBOX_COMPANY, sandboxGuard, sandboxInfo } from './seed/sandbox';
 import { templatesRouter } from './routes/templates';
 import { usersRouter } from './routes/users';
 import { securityRouter } from './routes/security';
@@ -47,7 +50,7 @@ import { aiProviderFromEnv } from './services/ai';
 
 export interface AppOptions {
   db: Db;
-  config: Pick<Config, 'jwtSecret' | 'corsOrigins'> & { mail?: Pick<Config['mail'], 'enabled'>; uploads?: UploadsConfig; webDist?: string | null; sandbox?: boolean };
+  config: Pick<Config, 'jwtSecret' | 'corsOrigins'> & { mail?: Pick<Config['mail'], 'enabled'>; uploads?: UploadsConfig; webDist?: string | null; sandbox?: boolean; registrationEnabled?: boolean };
   now?: () => Date;
   rateLimit?: boolean;
   /** Запросы интеграций в 1С и Moodle; в тестах и демо — поддельные системы. */
@@ -62,12 +65,12 @@ export interface AppOptions {
   knowledge?: KnowledgeService;
 }
 
-export function createApp({ db, config, now = () => new Date(), rateLimit, integrationFetch = fetch, realtime = noRealtime, messagePush, media, knowledge }: AppOptions): Express {
+export function createApp({ db, config, now = () => new Date(), rateLimit, integrationFetch = fetchIntegration, realtime = noRealtime, messagePush, media, knowledge }: AppOptions): Express {
   const store = media ?? createMediaStore(config.uploads ?? loadUploadsConfig(), config.jwtSecret);
   const kb = knowledge ?? createKnowledgeService(db, store, { provider: aiProviderFromEnv(), now });
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', 'loopback');
   // API отдаёт JSON и файлы: страниц нет, исполнять нечего. Файлы и превью
   // ставят свой заголовок (sandbox) и разрешают встраивание с сайта и из приложения.
   app.use(
@@ -77,6 +80,17 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
     }),
   );
   app.use(compression());
+  const limited = (limit: number, windowMs = 60_000) => rateLimitMiddleware({
+    limit, windowMs, standardHeaders: 'draft-8', legacyHeaders: false,
+    skip: () => rateLimit === false,
+    handler: (_req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Слишком много запросов. Попробуйте позже' } }),
+  });
+  app.use('/api/v1', limited(600));
+  const writes = limited(120);
+  app.use('/api/v1', (req, res, next) => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) writes(req, res, next);
+    else next();
+  });
   app.use(express.json({ limit: '200kb' }));
   app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -96,7 +110,8 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
   // Проверка для прокси, службы и скриптов обновления: база, версия сборки, последняя миграция.
   // База не отвечает — 503, чтобы прокси и update-скрипт видели сбой, а не «живой» сервер.
   const version = buildVersion();
-  const health: express.RequestHandler = async (_req, res) => {
+  const registrationEnabled = !config.sandbox && config.registrationEnabled !== false;
+  const health: express.RequestHandler = async (req, res) => {
     let migration: string | null = null;
     let database: 'ok' | 'error' = 'ok';
     try {
@@ -106,6 +121,12 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
     }
     const ok = database === 'ok';
     res.setHeader('Cache-Control', 'no-store');
+    const ip = req.socket.remoteAddress?.replace(/^::ffff:/, '') ?? '';
+    const local = !req.get('X-Forwarded-For') && (ip === '::1' || (isIP(ip) === 4 && ip.startsWith('127.')));
+    if (!local) {
+      res.status(ok ? 200 : 503).json({ ok });
+      return;
+    }
     // Без ffmpeg у видео нет обложки, а голосовые из браузера не перекодируются.
     res.status(ok ? 200 : 503).json({
       ok,
@@ -126,11 +147,14 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
   // Песочница: список готовых входов для страницы входа. Без OFFIX_SANDBOX — пусто.
   v1.get('/auth/sandbox', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ data: config.sandbox ? await sandboxInfo(db) : { enabled: false, company_name: null, people: [] } });
+    const info = config.sandbox ? await sandboxInfo(db) : { enabled: false, company_name: null, people: [] };
+    res.json({ data: { ...info, registration_enabled: registrationEnabled } });
   });
-  // В песочнице жюри часто входит и выходит с одного адреса — лимит попыток выше.
-  // Общие входы песочницы не закрываем после неверных паролей: один гость не должен закрыть вход следующему.
-  v1.use('/auth', authRouter(db, config.jwtSecret, { rateLimit, loginLimit: config.sandbox ? 120 : 30, lockout: !config.sandbox, now }));
+  // Общие демовходы ограничены по IP, остальные дополнительно блокируются на уровне учётной записи.
+  v1.use('/auth', authRouter(db, config.jwtSecret, {
+    rateLimit, lockoutExempt: config.sandbox ? isSandboxLogin : undefined,
+    registrationEnabled, demoCompany: config.sandbox ? SANDBOX_COMPANY : undefined, now,
+  }));
   // Файлы по подписанной ссылке и превью — без заголовка Authorization (<img>, <video>).
   v1.use('/files', filesPublicRouter(db, store, now, rateLimit !== false));
   v1.use(requireAuth(db, config.jwtSecret));
@@ -155,6 +179,8 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
   v1.use('/discussions', discussionsRouter(db, mediaCtx));
   v1.use('/notes', notesRouter(db));
   v1.use('/knowledge', requireModule(db, 'knowledge_ai'), knowledgeRouter(db, mediaCtx, kb, { rateLimit }));
+  v1.post(['/integrations/test', '/integrations/:id/sync'], limited(6));
+  v1.post('/chats/:id/messages', limited(40));
   v1.use('/integrations', requireModule(db, 'integrations'), integrationsRouter(db, now, integrationFetch));
   v1.use('/sales', requireModule(db, 'sales'), salesRouter(db, mediaCtx, rateLimit !== false));
   const chatDeps = { db, now, rt: realtime, media: mediaCtx, onMessage: messagePush ? messagePushHook(db, messagePush, realtime, now) : undefined };

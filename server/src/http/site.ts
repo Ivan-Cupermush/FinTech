@@ -28,7 +28,8 @@ export function resolveWebDist(env: NodeJS.ProcessEnv = process.env, candidates 
 export const SITE_CSP: Record<string, string[]> = {
   defaultSrc: ["'self'"],
   scriptSrc: ["'self'"],
-  styleSrc: ["'self'", "'unsafe-inline'"],
+  styleSrc: ["'self'"],
+  styleSrcAttr: ["'unsafe-inline'"],
   imgSrc: ["'self'", 'data:', 'blob:'],
   mediaSrc: ["'self'", 'blob:'],
   fontSrc: ["'self'", 'data:'],
@@ -44,8 +45,8 @@ export const SITE_CSP: Record<string, string[]> = {
 /**
  * Собранный сайт с того же сервера и порта, что и API: один адрес для прокси,
  * без CORS. Файлы с хешем в имени (assets) кэшируются на год, index.html — никогда:
- * после обновления люди сразу получают новую версию. Любой другой адрес, который
- * ждёт страницу, получает index.html — маршруты разбирает сам сайт.
+ * после обновления люди сразу получают новую версию. Клиентские маршруты
+ * получают index.html, остальные пути остаются 404.
  */
 export function siteRouter(dir: string): Router {
   const index = join(dir, 'index.html');
@@ -65,6 +66,7 @@ export function siteRouter(dir: string): Router {
   router.use(express.static(dir, { index: false, maxAge: '1h', redirect: false }));
   router.use((req, res, next) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.accepts('html')) return next();
+    if (!/^(?:\/|\/login(?:\/setup)?\/?|\/licenses\/?|\/privacy\/?|\/qr\/[^/]+\/?|\/app(?:\/[^.]*)?)$/.test(req.path)) return next();
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(index, (err) => err && next(err));
   });

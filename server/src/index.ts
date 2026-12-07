@@ -5,6 +5,7 @@ import { createRealtimeHub } from './realtime/hub';
 import { attachSocket } from './realtime/socket';
 import { messagePushHook, startScheduledLoop } from './services/chat-jobs';
 import { startIntegrationLoop } from './services/integrations';
+import { fetchIntegration } from './services/integration-http';
 import { expoSender, startPushLoop } from './services/push';
 import { smtpSender, startReportMailLoop } from './services/report-mail';
 import { migrate } from './db/migrate';
@@ -46,7 +47,7 @@ if (config.sandbox) {
   if (await seedSandbox(db, media, knowledge)) console.log(`Песочница готова: входы ${SANDBOX_SEATS.map((s) => s.login).join(', ')} (пароль = логин)`);
 }
 // В песочнице интеграции ходят только в поддельные 1С и Moodle: наружу сервер не обращается.
-const integrationFetch = config.sandbox ? fakeSystemsFetch() : fetch;
+const integrationFetch = config.sandbox ? fakeSystemsFetch() : fetchIntegration;
 const app = createApp({ db, config, realtime, messagePush: pushSender, media, knowledge, integrationFetch });
 // Документы, что не успели прочитать до перезапуска, и пересчёт векторов после смены модели.
 startKnowledgeLoop(knowledge, { onError: (e) => console.error('knowledge:', e) });

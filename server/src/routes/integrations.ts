@@ -6,6 +6,7 @@ import type { Db } from '../db/db';
 import { forbidden, invalid, notFound } from '../http/errors';
 import { idParam, isUuid, parseBody } from '../http/validate';
 import { loadIntegrations, serializeIntegration, serializeRun, syncIntegration, testConnection, type FetchLike, type RunResult } from '../services/integrations';
+import { integrationEndpoint } from '../services/integration-http';
 import { sealSecret } from '../services/secret-box';
 
 const admin = (a: AuthedActor) => {
@@ -54,6 +55,7 @@ export function integrationsRouter(db: Db, now: () => Date, doFetch: FetchLike):
   const check = (kind: IntegrationKind, body: { name?: string; config?: unknown; username?: string | null }, hasSecret: boolean) => {
     const { config, errors } = validateIntegrationConfig(kind, body.config);
     const fields: Record<string, string> = Object.fromEntries(Object.entries(errors).map(([k, v]) => [`config.${k}`, v]));
+    if (config && !integrationEndpoint(config.base_url)) fields['config.base_url'] = 'Укажите публичный HTTPS-адрес';
     if (body.name !== undefined && !body.name.trim()) fields.name = 'Назовите подключение';
     if (kind === 'onec' && body.username !== undefined && !body.username?.trim()) fields.username = 'Укажите пользователя 1С';
     if (!hasSecret) fields.secret = kind === 'onec' ? 'Укажите пароль пользователя 1С' : 'Укажите токен веб-сервиса Moodle';
@@ -94,9 +96,12 @@ export function integrationsRouter(db: Db, now: () => Date, doFetch: FetchLike):
     const actor = actorOf(req);
     admin(actor);
     const body = parseBody(baseSchema.pick({ kind: true, config: true, username: true, secret: true }).extend({ id: z.string().optional() }), req.body);
-    let secret = body.secret || null;
-    if (!secret && body.id) secret = (await one(actor, body.id)).secret;
+    const saved = !body.secret && body.id ? await one(actor, body.id) : null;
+    const secret = body.secret || saved?.secret || null;
     const config = check(body.kind, body, !!secret);
+    if (saved && (body.kind !== saved.kind || integrationEndpoint(saved.config.base_url)?.origin !== new URL(config.base_url).origin)) {
+      throw invalid('Не удалось проверить подключение', { secret: 'При смене адреса или типа укажите новый пароль или токен' });
+    }
     res.json({ data: await testConnection({ kind: body.kind, config, username: body.username?.trim() || null, secret }, doFetch, now()) });
   });
 
@@ -138,6 +143,9 @@ export function integrationsRouter(db: Db, now: () => Date, doFetch: FetchLike):
       secret: body.secret || cur.secret,
     };
     const config = check(cur.kind, { ...next, username: cur.kind === 'onec' ? (next.username ?? '') : undefined }, !!next.secret);
+    if (!body.secret && integrationEndpoint(cur.config.base_url)?.origin !== new URL(config.base_url).origin) {
+      throw invalid('Не удалось сохранить интеграцию', { secret: 'При смене адреса укажите новый пароль или токен' });
+    }
     const goalId = body.metric_id && body.metric_id !== cur.metric_id ? await target(actor, body.metric_id) : cur.goal_id;
     // Сменили систему или KPI — прошлая отметка «до какого места забрали» больше не годится.
     const reset = body.metric_id !== undefined && body.metric_id !== cur.metric_id;

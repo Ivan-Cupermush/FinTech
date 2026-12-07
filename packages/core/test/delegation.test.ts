@@ -109,6 +109,14 @@ describe('кто меняет функции', () => {
     expect(canChangeFunctions(ctx(), 'anna', 'sergey')).toBe('Менять функции можно только своим подчинённым');
   });
 
+  it('роль в компании ограничивает полномочия даже при наличии управленческой связи в оргструктуре', () => {
+    const demoted = { ...ctx(), roles: new Map(roles).set('olga', 'member') };
+    expect(canChangeFunctions(demoted, 'olga', 'anna')).not.toBeNull();
+    const peer = { ...ctx(), roles: new Map(roles).set('anna', 'manager') };
+    expect(canChangeFunctions(peer, 'olga', 'anna')).not.toBeNull();
+    expect(canChangeFunctions(peer, 'dir', 'anna')).toBeNull();
+  });
+
   it('себе, администраторам и наблюдателям — нельзя', () => {
     expect(canChangeFunctions(ctx(), 'olga', 'olga')).toBe('Свои функции включает руководитель');
     expect(canChangeFunctions(ctx(), 'olga', 'dir')).toContain('все функции включены');

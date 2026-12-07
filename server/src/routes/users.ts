@@ -1,14 +1,14 @@
-import { randomBytes, randomInt } from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { canManageOrg, COMPANY_ROLES, isEmail, PEOPLE_IMPORT_MAX_ROWS, passwordError, SalesFileError, tempPassword, type PeopleMapping } from '@offix/core';
+import { canManageOrg, COMPANY_ROLES, isEmail, PEOPLE_IMPORT_MAX_ROWS, passwordError, SalesFileError, type PeopleMapping } from '@offix/core';
 import { actorOf, hashPassword, revokeSessions } from '../auth/auth';
 import type { Db } from '../db/db';
 import { noRealtime, type Realtime } from '../realtime/hub';
 import { conflict, forbidden, invalid, notFound } from '../http/errors';
 import { fileLimitOptions } from '../http/file-limits';
 import { idParam, isUuid, parseBody } from '../http/validate';
+import { issuePasswordSetup, NO_PASSWORD } from '../services/password-setup';
 import { audit } from '../services/audit';
 import { loadModules } from '../services/modules';
 import type { MediaStore } from '../services/media';
@@ -104,11 +104,12 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
       res.json({ data: { plan } });
       return;
     }
-    const result = await runPeopleImport(db, actor, body.rows, lines, m);
+    const result = await runPeopleImport(db, actor, body.rows, lines, m, now());
+    res.setHeader('Cache-Control', 'no-store');
     res.status(201).json({ data: result });
   });
 
-  /** Пригласить сотрудника. Пока без почты: возвращаем временный пароль администратору. */
+  /** Возвращает администратору одноразовую ссылку для передачи сотруднику. */
   r.post('/', async (req, res) => {
     const actor = actorOf(req);
     if (!canManageOrg(actor)) throw forbidden('Приглашать сотрудников может администратор');
@@ -128,14 +129,12 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
     if (body.role === 'owner' && actor.role !== 'owner') errors.role = 'Назначить владельца может только владелец';
     if ((body.unit_ids ?? []).some((u) => !isUuid(u))) errors.unit_ids = 'Подразделение не найдено';
     if (Object.keys(errors).length) throw invalid('Не удалось пригласить сотрудника', errors);
-    const tempPassword = randomBytes(9).toString('base64url');
-    const hash = await hashPassword(tempPassword);
     const data = await db.tx(async (q) => {
       const exists = await q.query(`SELECT 1 FROM users WHERE lower(email) = lower($1)`, [body.email.trim()]);
       if (exists.rows.length) throw invalid('Не удалось пригласить сотрудника', { email: 'Сотрудник с такой почтой уже есть' });
       const { rows } = await q.query<{ id: string }>(`INSERT INTO users (email, password_hash, display_name, position) VALUES ($1, $2, $3, $4) RETURNING id`, [
         body.email.trim(),
-        hash,
+        NO_PASSWORD,
         body.display_name.trim(),
         body.position?.trim() || null,
       ]);
@@ -147,8 +146,9 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
         await q.query(`INSERT INTO org_memberships (company_id, user_id, unit_id, is_primary) VALUES ($1, $2, $3, $4)`, [actor.company_id, id, unitId, i === 0]);
       }
       await audit(q, { company_id: actor.company_id, entity_type: 'member', entity_id: id, actor_id: actor.id, event_type: 'member.invited', new_values: { email: body.email.trim(), role: body.role } });
-      return { id, display_name: body.display_name.trim(), role: body.role, temp_password: tempPassword };
+      return { id, display_name: body.display_name.trim(), role: body.role, setup_path: await issuePasswordSetup(q, id, now()) };
     });
+    res.setHeader('Cache-Control', 'no-store');
     res.status(201).json({ data });
   });
 
@@ -183,9 +183,8 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
   });
 
   /**
-   * Сброс пароля сотруднику. Пароли хранятся только хешем — показать старый
-   * нельзя: администратор задаёт новый или получает временный (один раз,
-   * чтобы передать сотруднику). Все сеансы сотрудника завершаются.
+   * Сброс завершает все сеансы. По умолчанию выдаётся одноразовая ссылка,
+   * по которой сотрудник самостоятельно устанавливает пароль.
    */
   r.post('/:id/reset-password', async (req, res) => {
     const actor = actorOf(req);
@@ -194,23 +193,25 @@ export function usersRouter(db: Db, rt: Realtime = noRealtime, store?: MediaStor
     const body = parseBody(z.object({ password: z.string().max(1000).optional() }), req.body);
     if (id === actor.id) throw conflict('Свой пароль меняется в профиле');
     const MSG = 'Не удалось сбросить пароль';
-    const password = body.password?.length ? body.password : tempPassword((n) => randomInt(n));
+    const password = body.password || null;
     const target = (await db.query<{ role: string; email: string }>(`SELECT m.role, u.email FROM company_members m JOIN users u ON u.id = m.user_id WHERE m.company_id = $1 AND m.user_id = $2`, [actor.company_id, id])).rows[0];
     if (!target) throw notFound('Сотрудник не найден');
     if (target.role === 'owner' && actor.role !== 'owner') throw forbidden('Пароль владельца меняет только владелец');
     // Учётная запись общая для всех компаний человека — чужую компанию пароль не касается.
     const elsewhere = await db.query(`SELECT 1 FROM company_members WHERE user_id = $1 AND company_id <> $2 LIMIT 1`, [id, actor.company_id]);
     if (elsewhere.rows.length) throw forbidden('Сотрудник состоит и в другой компании — пароль он меняет сам');
-    const err = body.password?.length ? passwordError(password, { email: target.email }) : null;
+    const err = password ? passwordError(password, { email: target.email }) : null;
     if (err) throw invalid(MSG, { password: err });
-    const hash = await hashPassword(password);
-    await db.tx(async (q) => {
-      await q.query(`UPDATE users SET password_hash = $2, password_changed_at = $3 WHERE id = $1`, [id, hash, now().toISOString()]);
+    const hash = password ? await hashPassword(password) : NO_PASSWORD;
+    const setupPath = await db.tx(async (q) => {
+      await q.query(`UPDATE users SET password_hash = $2, password_changed_at = $3, password_setup_hash = NULL, password_setup_expires_at = NULL WHERE id = $1`, [id, hash, now().toISOString()]);
       await revokeSessions(q, id);
       await audit(q, { company_id: actor.company_id, entity_type: 'member', entity_id: id, actor_id: actor.id, event_type: 'member.password_reset' });
+      return password ? null : await issuePasswordSetup(q, id, now());
     });
     rt.disconnectUser(actor.company_id, id);
-    res.json({ data: { password: body.password?.length ? null : password } });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ data: { setup_path: setupPath } });
   });
 
   /**

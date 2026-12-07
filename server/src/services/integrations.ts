@@ -8,7 +8,6 @@ import {
   oneCRecords,
   oneCUrl,
   planSync,
-  redactSecret,
   type IntegrationConfig,
   type IntegrationKind,
   type MoodleConfig,
@@ -87,13 +86,14 @@ export class IntegrationError extends Error {}
 
 const TIMEOUT_MS = 20_000;
 
-async function getJson(doFetch: FetchLike, url: string, headers: Record<string, string>, secret: string | null): Promise<unknown> {
+async function getJson(doFetch: FetchLike, url: string, headers: Record<string, string>): Promise<unknown> {
   let res: Awaited<ReturnType<FetchLike>>;
   try {
     res = await doFetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (e) {
-    const reason = e instanceof Error && e.name === 'TimeoutError' ? 'нет ответа 20 секунд' : redactSecret(e instanceof Error ? e.message : String(e), secret);
-    throw new IntegrationError(`Система недоступна: ${reason}`);
+    throw new IntegrationError(e instanceof Error && e.name === 'TimeoutError'
+      ? 'Система не ответила за 20 секунд'
+      : 'Система недоступна. Проверьте адрес и доступность подключения');
   }
   if (res.status === 401 || res.status === 403) throw new IntegrationError('Система отклонила логин и пароль');
   if (res.status === 404) throw new IntegrationError('Адрес не найден: проверьте адрес публикации и имя документа или регистра');
@@ -108,7 +108,7 @@ async function getJson(doFetch: FetchLike, url: string, headers: Record<string, 
 /** Замеры из 1С. since — последняя удачная синхронизация: берём только новое. */
 async function oneCFetch(cfg: OneCConfig, username: string | null, password: string | null, since: string | null, doFetch: FetchLike) {
   const auth = `Basic ${Buffer.from(`${username ?? ''}:${password ?? ''}`).toString('base64')}`;
-  const json = await getJson(doFetch, oneCUrl(cfg, since), { Authorization: auth }, password);
+  const json = await getJson(doFetch, oneCUrl(cfg, since), { Authorization: auth });
   const records = oneCRecords(json);
   if (!records) throw new IntegrationError('1С вернула ответ без списка записей');
   return oneCPoints(records, cfg);
@@ -118,7 +118,7 @@ async function oneCFetch(cfg: OneCConfig, username: string | null, password: str
 const MOODLE_MAX_STUDENTS = 3000;
 
 async function moodleCall(cfg: MoodleConfig, token: string, fn: string, params: Record<string, number>, doFetch: FetchLike): Promise<unknown> {
-  const json = await getJson(doFetch, moodleUrl(cfg, token, fn, params), {}, token);
+  const json = await getJson(doFetch, moodleUrl(cfg, token, fn, params), {});
   // Moodle сообщает об ошибке с кодом 200: { exception, errorcode, message }.
   if (json && typeof json === 'object' && 'exception' in json) {
     const code = String((json as { errorcode?: unknown }).errorcode ?? '');
@@ -126,7 +126,7 @@ async function moodleCall(cfg: MoodleConfig, token: string, fn: string, params: 
     if (code === 'nocriteriaset') throw new IntegrationError('В курсе не настроены условия завершения');
     if (code === 'invalidrecord' || code === 'invalidcourseid') throw new IntegrationError('Курс не найден: проверьте номер курса');
     if (code === 'accessexception') throw new IntegrationError('У токена нет доступа к этой функции: добавьте её во внешний сервис');
-    throw new IntegrationError(`Moodle: ${redactSecret(String((json as { message?: unknown }).message ?? code), token)}`);
+    throw new IntegrationError('Moodle отклонил запрос. Проверьте настройки веб-сервиса');
   }
   return json;
 }

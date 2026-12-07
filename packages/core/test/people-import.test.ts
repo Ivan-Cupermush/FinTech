@@ -152,10 +152,10 @@ describe('файлы', () => {
     expect(p.rows[0]!.role).toBe('admin');
   });
   it('пароли — CSV для Excel с защитой от формул', () => {
-    const csv = credentialsCsv([{ name: '=HYPERLINK("x")', email: 'a@uni.ru', password: 'Xy-12' }], 'https://offix.example.ru');
-    expect(csv.startsWith('﻿ФИО;Почта (логин);Временный пароль;Где войти')).toBe(true);
+    const csv = credentialsCsv([{ name: '=HYPERLINK("x")', email: 'a@uni.ru', setup_path: '/login/setup#fixture' }], 'https://offix.example.ru');
+    expect(csv.startsWith('﻿ФИО;Почта (логин);Ссылка для установки пароля')).toBe(true);
     expect(csv).toContain("'=HYPERLINK");
-    expect(csv).toContain('Xy-12');
+    expect(csv).toContain('https://offix.example.ru/login/setup#fixture');
   });
 });
 

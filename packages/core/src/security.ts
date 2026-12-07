@@ -256,11 +256,12 @@ export function securityAdvice(s: SecuritySummary): SecurityAdvice[] {
   const out: SecurityAdvice[] = [];
   const n = (v: number, forms: readonly [string, string, string]) => `${v} ${plural(v, forms)}`;
   if (s.lockouts_7d > 0) out.push({ tone: 'bad', text: `За неделю вход закрывался ${n(s.lockouts_7d, ['раз', 'раза', 'раз'])} после подбора пароля — проверьте неудачные попытки` });
+  if (!s.lockouts_7d && s.failures_7d >= LOCKOUT_ATTEMPTS) out.push({ tone: 'warn', text: `Неудачных входов за неделю: ${s.failures_7d}. Проверьте журнал входов` });
   if (s.to_anonymize > 0)
     out.push({ tone: 'warn', text: `${n(s.to_anonymize, ['отключённый сотрудник', 'отключённых сотрудника', 'отключённых сотрудников'])} с персональными данными — обезличьте, когда данные больше не нужны` });
   if (s.default_passwords > 0) out.push({ tone: 'warn', text: `${n(s.default_passwords, ['сотрудник не сменил', 'сотрудника не сменили', 'сотрудников не сменили'])} выданный пароль` });
   if (s.dormant > 0) out.push({ tone: 'warn', text: `${n(s.dormant, ['сотрудник не входил', 'сотрудника не входили', 'сотрудников не входили'])} больше 30 дней — отключите тех, кто ушёл` });
-  if (!out.length) out.push({ tone: 'ok', text: 'Подбора паролей нет, ушедших сотрудников с данными нет' });
+  if (!out.length) out.push({ tone: 'ok', text: 'За неделю блокировок входа не было. Отключённых сотрудников с персональными данными нет' });
   return out;
 }
 

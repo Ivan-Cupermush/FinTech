@@ -115,7 +115,7 @@ describe('журнал событий', () => {
 describe('советы администратору', () => {
   const base = { logins_7d: 10, failures_7d: 0, lockouts_7d: 0, dormant: 0, to_anonymize: 0, default_passwords: 0 };
   it('всё спокойно — один зелёный совет', () => {
-    expect(securityAdvice(base)).toEqual([{ tone: 'ok', text: expect.stringContaining('Подбора паролей нет') }]);
+    expect(securityAdvice(base)).toEqual([{ tone: 'ok', text: expect.stringContaining('блокировок входа не было') }]);
   });
   it('подбор — первым и красным', () => {
     const a = securityAdvice({ ...base, lockouts_7d: 2, dormant: 3, to_anonymize: 1 });

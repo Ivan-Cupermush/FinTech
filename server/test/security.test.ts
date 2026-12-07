@@ -93,8 +93,9 @@ describe('защита от подбора пароля', () => {
   it('в песочнице общие входы не закрываются', async () => {
     const sb = await setup({ now: () => clock });
     const app = (await import('../src/app')).createApp({ db: sb.db, config: { jwtSecret: 'x'.repeat(40), corsOrigins: [], sandbox: true }, now: () => clock, rateLimit: false, media: sb.store, knowledge: sb.knowledge });
-    for (let i = 0; i < LOCKOUT_ATTEMPTS + 2; i++) await request(app).post(`${API}/auth/login`).send({ email: 'dima@offix.demo', password: 'nope' });
-    expect((await request(app).post(`${API}/auth/login`).send({ email: 'dima@offix.demo', password: DEMO_PASSWORD })).status).toBe(200);
+    await sb.db.query("UPDATE users SET email = 'prorector' WHERE id = $1", [sb.demo.users.dima]);
+    for (let i = 0; i < LOCKOUT_ATTEMPTS + 2; i++) await request(app).post(`${API}/auth/login`).send({ email: 'prorector', password: 'nope' });
+    expect((await request(app).post(`${API}/auth/login`).send({ email: 'prorector', password: DEMO_PASSWORD })).status).toBe(200);
   });
 });
 

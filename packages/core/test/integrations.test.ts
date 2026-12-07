@@ -41,8 +41,8 @@ const onec: OneCConfig = {
 describe('адрес системы', () => {
   it('https подходит, http — только на этом компьютере', () => {
     expect(checkIntegrationUrl('https://1c.univ.ru/univ')).toBeNull();
-    expect(checkIntegrationUrl('http://localhost:8080/univ')).toBeNull();
-    expect(checkIntegrationUrl('http://127.0.0.1/univ')).toBeNull();
+    expect(checkIntegrationUrl('http://localhost:8080/univ')).toMatch(/https/);
+    expect(checkIntegrationUrl('http://127.0.0.1/univ')).toMatch(/https/);
     expect(checkIntegrationUrl('https://1с.вуз.рф:8443/база')).toBeNull();
     expect(checkIntegrationUrl('https:///univ')).toMatch(/Не похоже/);
     expect(checkIntegrationUrl('http://1c.univ.ru/univ')).toBe('Нужен защищённый адрес https://');

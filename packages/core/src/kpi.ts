@@ -86,7 +86,13 @@ export function validateMetric(m: Partial<Record<keyof MetricInput, unknown>>): 
       if (!isFiniteNumber(lo)) errors.range_min = 'Укажите нижнюю границу диапазона';
       if (!isFiniteNumber(hi)) errors.range_max = 'Укажите верхнюю границу диапазона';
       if (isFiniteNumber(lo) && isFiniteNumber(hi)) {
-        if (lo > hi) errors.range_max = 'Верхняя граница должна быть не меньше нижней';
+        if (unitOk) {
+          const lower = checkUnitRange(m.unit as UnitId, lo);
+          const upper = checkUnitRange(m.unit as UnitId, hi);
+          if (lower) errors.range_min = lower;
+          if (upper) errors.range_max = upper;
+        }
+        if (lo > hi && !errors.range_max) errors.range_max = 'Верхняя граница должна быть не меньше нижней';
         else if (t < lo || t > hi) errors.target = 'Целевое значение должно попадать в диапазон';
       }
     }
