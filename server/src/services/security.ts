@@ -142,7 +142,7 @@ export async function anonymizeMember(
   // Пароль, который никто не знает: вход невозможен, даже если учётную запись снова включат.
   const hash = await hashPassword(randomBytes(32).toString('hex'));
   await q.query(
-    `UPDATE users SET display_name = $2, email = $3, password_hash = $4, position = NULL, avatar_url = NULL, anonymized_at = NOW(), active = FALSE, consent_version = NULL, consent_at = NULL WHERE id = $1`,
+    `UPDATE users SET display_name = $2, email = $3, password_hash = $4, position = NULL, avatar_url = NULL, password_setup_hash = NULL, password_setup_expires_at = NULL, anonymized_at = NOW(), active = FALSE, consent_version = NULL, consent_at = NULL WHERE id = $1`,
     [userId, name, email, hash],
   );
   await revokeSessions(q, userId);

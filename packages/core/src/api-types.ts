@@ -189,6 +189,7 @@ export interface SandboxPerson {
 }
 
 export interface SandboxInfo {
+  registration_enabled?: boolean;
   enabled: boolean;
   company_name: string | null;
   people: SandboxPerson[];

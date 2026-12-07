@@ -61,6 +61,9 @@ export function plural(n: number, forms: readonly [string, string, string]): str
 
 /** Проверяет, что значение допустимо для единицы. Возвращает текст ошибки или null. */
 export function checkUnitRange(unit: UnitId, value: number): string | null {
+  if (!Number.isFinite(value)) return 'Укажите числовое значение';
+  // NUMERIC(18, 4): четырнадцать цифр до запятой.
+  if (Math.abs(value) >= 1e14) return 'Абсолютное значение должно быть меньше 100 трлн';
   const info = UNITS[unit];
   if (info.min !== undefined && value < info.min) {
     return info.min === 0 ? `Значение в единицах «${info.label}» не может быть отрицательным` : `Значение не может быть меньше ${info.min}`;

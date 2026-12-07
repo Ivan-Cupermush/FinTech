@@ -22,6 +22,7 @@ import type { UploadsConfig } from '../config';
 import { isKusokKey, kusokId, kusokKey, kusokStream, loadKusok, type KusokHandle } from './blobs';
 
 const run = promisify(execFile);
+const MEDIA_INPUT = ['-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm,wav,ogg,mp3,flac,aac,avi,mpegts,mpeg,flv,asf,amr'] as const;
 
 /**
  * Хранилище файлов на диске и обработка медиа. Раскладка внутри UPLOADS_DIR:
@@ -184,7 +185,7 @@ export function createMediaStore(cfg: UploadsConfig, secret: string): MediaStore
   const probe = async (file: string): Promise<{ width: number | null; height: number | null; duration: number | null; hasVideo: boolean }> => {
     const { stdout } = await run(
       bin('ffprobe'),
-      ['-v', 'error', '-show_entries', 'stream=codec_type,width,height:stream_tags=rotate:stream_side_data=rotation:format=duration', '-of', 'json', file],
+      ['-v', 'error', ...MEDIA_INPUT, '-show_entries', 'stream=codec_type,width,height:stream_tags=rotate:stream_side_data=rotation:format=duration', '-of', 'json', file],
       { timeout: 20_000 },
     );
     const p = JSON.parse(stdout) as {
@@ -205,7 +206,7 @@ export function createMediaStore(cfg: UploadsConfig, secret: string): MediaStore
   const poster = async (file: string, duration: number | null): Promise<string | null> => {
     const thumb = `thumbs/${hex()}.jpg`;
     try {
-      await run(bin('ffmpeg'), ['-y', '-v', 'error', '-ss', duration && duration > 2 ? '1' : '0', '-i', file, '-frames:v', '1', '-vf', 'scale=720:-2', '-q:v', '4', join(root, thumb)], {
+      await run(bin('ffmpeg'), ['-y', '-v', 'error', '-ss', duration && duration > 2 ? '1' : '0', ...MEDIA_INPUT, '-i', file, '-frames:v', '1', '-vf', 'scale=720:-2', '-q:v', '4', join(root, thumb)], {
         timeout: 30_000,
       });
       return existsSync(join(root, thumb)) ? thumb : null;
@@ -217,7 +218,7 @@ export function createMediaStore(cfg: UploadsConfig, secret: string): MediaStore
   /** Волна по звуку: громкость (RMS) отрезков → 0..1 → «0,5,31,…». */
   const waveOf = async (file: string): Promise<string | null> => {
     try {
-      const { stdout } = await run(bin('ffmpeg'), ['-v', 'error', '-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], {
+      const { stdout } = await run(bin('ffmpeg'), ['-v', 'error', ...MEDIA_INPUT, '-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], {
         timeout: 30_000,
         encoding: 'buffer',
         maxBuffer: 8000 * 2 * VOICE_MAX_SECONDS + 1024,
@@ -304,9 +305,9 @@ export function createMediaStore(cfg: UploadsConfig, secret: string): MediaStore
     if (await hasFfmpeg()) {
       try {
         const p = await probe(input.path);
-        extra = p.hasVideo ? { width: p.width, height: p.height, duration: p.duration, thumb_key: await poster(input.path, p.duration) } : { kind: 'file' };
+        extra = p.hasVideo ? { width: p.width, height: p.height, duration: p.duration, thumb_key: await poster(input.path, p.duration) } : { kind: 'file', mime: 'application/octet-stream' };
       } catch {
-        extra = {};
+        extra = { kind: 'file', mime: 'application/octet-stream' };
       }
     }
     return { ...(await keepOriginal(input, name, 'video')), ...extra };
@@ -327,9 +328,9 @@ export function createMediaStore(cfg: UploadsConfig, secret: string): MediaStore
     const target = tmpFile(outExt);
     const args =
       kind === 'voice'
-        ? ['-y', '-v', 'error', '-i', input.path, '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', target]
+        ? ['-y', '-v', 'error', ...MEDIA_INPUT, '-i', input.path, '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', target]
         : [
-            '-y', '-v', 'error', '-i', input.path,
+            '-y', '-v', 'error', ...MEDIA_INPUT, '-i', input.path,
             // Кружочек — квадрат: обрезаем по центру, как Telegram.
             '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale=480:480",
             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',

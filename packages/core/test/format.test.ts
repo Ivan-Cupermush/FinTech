@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatChange, formatDate, formatDuration, formatNumber, formatValue, initials } from '../src/format';
-import { plural } from '../src/units';
+import { checkUnitRange, plural } from '../src/units';
 
 const nb = ' ';
 
@@ -85,4 +85,10 @@ describe('initials', () => {
     expect(initials('Университет · общий')).toBe('УО');
     expect(initials('— ·')).toBe('?');
   });
+});
+
+it('границы числа для хранения замера', () => {
+  expect(checkUnitRange('rub', 99_999_999_999_999)).toBeNull();
+  expect(checkUnitRange('rub', -100_000_000_000_000)).toMatch(/100 трлн/);
+  expect(checkUnitRange('rub', Number.POSITIVE_INFINITY)).toBeTruthy();
 });

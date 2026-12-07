@@ -39,7 +39,10 @@ const withToken = (token: string) => ({
 async function hire(name: string, email: string): Promise<{ id: string; token: string; password: string }> {
   const r = await (await ctx.as('director')).post(`${API}/users`, { email, display_name: name, role: 'member' });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
-  const password = r.body.data.temp_password as string;
+  const password = 'fresh-river-74';
+  const token = (r.body.data.setup_path as string).split('#')[1];
+  expect(token).toHaveLength(43);
+  expect((await request(ctx.app).post(`${API}/auth/setup-password`).send({ token, password })).status).toBe(204);
   return { id: r.body.data.id, password, token: await freshToken(email, password) };
 }
 
@@ -131,7 +134,7 @@ describe('пароль и сеансы', () => {
   });
 
   it('токен без версии (выданный до обновления) живёт до первого «выйти везде»', async () => {
-    const u = await hire('Старый Токен', 'old-token@offix.demo');
+    const u = { id: id('dima'), token: await freshToken('dima@offix.demo', DEMO_PASSWORD) };
     const old = signToken(SECRET, u.id, ctx.demo.companyId);
     expect((await withToken(old).get(`${API}/account`)).status).toBe(200);
     await withToken(u.token).post(`${API}/account/logout-all`, {});
@@ -148,15 +151,20 @@ describe('пароль и сеансы', () => {
 });
 
 describe('сброс пароля администратором', () => {
-  it('временный пароль: сеансы закрыты, войти можно только с ним', async () => {
+  it('одноразовая ссылка завершает старые сеансы и разрешает задать пароль один раз', async () => {
     const u = await hire('Забыл Пароль', 'forgot@offix.demo');
     const r = await (await ctx.as('director')).post(`${API}/users/${u.id}/reset-password`, {});
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    const temp = r.body.data.password as string;
-    expect(temp).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
+    const token = (r.body.data.setup_path as string).split('#')[1];
+    const password = 'another-river-74';
+    expect(r.body.data.password).toBeUndefined();
+    expect(r.headers['cache-control']).toBe('no-store');
     expect((await withToken(u.token).get(`${API}/account`)).status).toBe(401);
     expect((await login('forgot@offix.demo', u.password)).status).toBe(401);
-    expect((await login('forgot@offix.demo', temp)).status).toBe(200);
+    const redeem = () => request(ctx.app).post(`${API}/auth/setup-password`).send({ token, password });
+    expect((await redeem()).status).toBe(204);
+    expect((await redeem()).status).toBe(422);
+    expect((await login('forgot@offix.demo', password)).status).toBe(200);
     expect(rt.of('disconnect_user')[0]?.users).toEqual([u.id]);
     const log = await ctx.db.query(`SELECT actor_id FROM audit_events WHERE entity_id = $1 AND event_type = 'member.password_reset'`, [u.id]);
     expect(log.rows[0]?.actor_id).toBe(id('director'));
@@ -167,7 +175,7 @@ describe('сброс пароля администратором', () => {
     const dir = await ctx.as('director');
     expect((await dir.post(`${API}/users/${u.id}/reset-password`, { password: '12345678' })).body.error.fields.password).toBeTruthy();
     const ok = await dir.post(`${API}/users/${u.id}/reset-password`, { password: 'bright-maple-77' });
-    expect(ok.body.data.password).toBeNull();
+    expect(ok.body.data).toEqual({ setup_path: null });
     expect((await login('own-reset@offix.demo', 'bright-maple-77')).status).toBe(200);
   });
 

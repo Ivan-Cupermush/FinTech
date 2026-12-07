@@ -27,7 +27,7 @@ const dryRun = (call: Call) => {
   const b = call.body as { rows: string[][]; lines: number[]; mapping: PeopleMapping; dry_run: boolean };
   const plan = planPeopleImport(b.rows, b.lines, b.mapping, { companyEmails: ['olga@offix.demo'], units: UNITS, actorRole: 'admin' });
   if (b.dry_run) return { plan };
-  const credentials = plan.rows.filter((r) => r.status === 'new').map((r, i) => ({ name: r.name, email: r.email, password: `Ab1${i}-Cd2e-Fg3h` }));
+  const credentials = plan.rows.filter((r) => r.status === 'new').map((r, i) => ({ name: r.name, email: r.email, setup_path: `/login/setup#invite-${i}` }));
   return new Response(JSON.stringify({ data: { plan, created: credentials.length, units_created: plan.units.length, credentials } }), { status: 201 });
 };
 const base = { 'GET /users/me': ME, 'GET /dashboard': DASH, 'GET /users': MEMBERS, 'GET /org/units': [], 'POST /users/import': dryRun };
@@ -119,14 +119,14 @@ describe('импорт сотрудников на сайте', () => {
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Добавить 2 сотрудника' }));
     const done = await screen.findByRole('dialog', { name: 'Сотрудники добавлены' });
     expect(within(done).getByText('Добавили 2 сотрудника и 1 подразделение')).toBeInTheDocument();
-    expect(within(done).getByText('Ab10-Cd2e-Fg3h')).toBeInTheDocument();
+    expect(within(done).getByText(window.location.origin + '/login/setup#invite-0')).toBeInTheDocument();
     expect((calls.filter((c) => c.path === '/users/import').at(-1)!.body as { dry_run: boolean }).dry_run).toBe(false);
 
     await userEvent.click(within(done).getByRole('button', { name: 'Готово' }));
-    expect(within(done).getByRole('alert')).toHaveTextContent('Пароли ещё не скачаны');
-    await userEvent.click(within(done).getByRole('button', { name: 'Скачать пароли' }));
+    expect(within(done).getByRole('alert')).toHaveTextContent('Ссылки ещё не скачаны');
+    await userEvent.click(within(done).getByRole('button', { name: 'Скачать приглашения' }));
     const csv = await blobs.at(-1)!.text();
-    expect(csv).toContain('koltsova@uni.ru;Ab10-Cd2e-Fg3h');
+    expect(csv).toContain('koltsova@uni.ru;invite-0');
     await userEvent.click(within(done).getByRole('button', { name: 'Готово' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

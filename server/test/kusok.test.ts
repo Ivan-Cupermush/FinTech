@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Attachment, ChatMessage, KnowledgeDoc } from '@offix/core';
@@ -45,7 +45,7 @@ describe('выбор хранилища', () => {
     mkdirSync(join(root, 'native', 'kusok', 'build'), { recursive: true });
     writeFileSync(join(root, 'native', 'kusok', 'build', 'kusok.node'), '');
     expect(findKusokModule({}, deep)).toBe(join(root, 'native', 'kusok', 'bindings', 'node', 'index.js'));
-    expect(findKusokModule({ KUSOK_MODULE: '/opt/kusok/index.js' }, deep)).toBe('/opt/kusok/index.js');
+    expect(findKusokModule({ KUSOK_MODULE: '/opt/kusok/index.js' }, deep)).toBe(resolve('/opt/kusok/index.js'));
   });
 
   it('UPLOADS_STORE=fs — kusok не открывается, оригиналы в files/', () => {

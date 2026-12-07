@@ -5,6 +5,7 @@ import { AccountPage } from './features/account/AccountPage';
 import { PersonPage } from './features/account/PersonPage';
 import { QrConfirmPage } from './features/account/QrConfirmPage';
 import { MyNotePage, MyNotesPage } from './features/my-notes/MyNotesPage';
+import { PasswordSetupPage } from './features/auth/PasswordSetupPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { GoalNewPage } from './features/goals/GoalTemplates';
 import { NotePage, NotesPage } from './features/notes/NotesPage';
@@ -57,6 +58,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/login/setup" element={<PasswordSetupPage />} />
       <Route path="/licenses" element={<LicensesPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/qr/:token" element={<QrConfirmPage />} />

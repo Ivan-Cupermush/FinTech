@@ -64,7 +64,7 @@ const errorText = (e: unknown) => {
  * Импорт сотрудников и структуры из Excel или CSV. Пилоту не нужно вводить
  * сто человек руками: файл → колонки → проверка каждой строки сервером →
  * одна транзакция. Подразделения из пути «Институт / Кафедра» создаются
- * сами, временные пароли выдаются один раз файлом.
+ * сами, одноразовые ссылки выдаются файлом.
  */
 export function ImportPeople({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('');
@@ -133,9 +133,9 @@ export function ImportPeople({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const savePasswords = () => {
+  const saveLinks = () => {
     if (!result) return;
-    saveBlob(new Blob([credentialsCsv(result.credentials, window.location.origin)], { type: 'text/csv;charset=utf-8' }), 'offix-пароли.csv');
+    saveBlob(new Blob([credentialsCsv(result.credentials, window.location.origin)], { type: 'text/csv;charset=utf-8' }), 'offix-приглашения.csv');
     setSaved(true);
   };
   const close = () => {
@@ -152,8 +152,8 @@ export function ImportPeople({ onClose }: { onClose: () => void }) {
         onClose={close}
         footer={
           <>
-            <Button variant={saved ? 'ghost' : 'primary'} icon={<Download size={14} />} onClick={savePasswords}>
-              Скачать пароли
+            <Button variant={saved ? 'ghost' : 'primary'} icon={<Download size={14} />} onClick={saveLinks}>
+              Скачать приглашения
             </Button>
             <Button variant={saved ? 'primary' : 'ghost'} onClick={close}>
               Готово
@@ -168,15 +168,15 @@ export function ImportPeople({ onClose }: { onClose: () => void }) {
               Добавили {n} {plural(n, PEOPLE)}
               {result.units_created ? ` и ${result.units_created} ${plural(result.units_created, UNITS_FORMS)}` : ''}
             </b>
-            <span className="muted">Каждый входит по своей почте и временному паролю, а потом меняет пароль в профиле.</span>
+            <span className="muted">Каждый сотрудник установит свой пароль по одноразовой ссылке.</span>
           </div>
         </div>
         <div className={askClose ? 'pim-keys is-alert' : 'pim-keys'} role={askClose ? 'alert' : undefined}>
           <KeyRound size={18} aria-hidden />
           <span>
             {askClose
-              ? 'Пароли ещё не скачаны. После закрытия окна их не увидит никто, даже администратор: придётся сбрасывать каждому. Закрыть всё равно?'
-              : 'Пароли видны только сейчас. В offix они хранятся только в зашифрованном виде, поэтому скачайте файл и раздайте его лично.'}
+              ? 'Ссылки ещё не скачаны. После закрытия окна их придётся выдать повторно. Закрыть всё равно?'
+              : 'Ссылки действуют 24 часа. Передайте каждому сотруднику его ссылку лично.'}
           </span>
         </div>
         <div className="import-table-wrap pim-table">
@@ -185,7 +185,7 @@ export function ImportPeople({ onClose }: { onClose: () => void }) {
               <tr>
                 <th scope="col">Сотрудник</th>
                 <th scope="col">Логин</th>
-                <th scope="col">Временный пароль</th>
+                <th scope="col">Приглашение</th>
               </tr>
             </thead>
             <tbody>
@@ -193,7 +193,7 @@ export function ImportPeople({ onClose }: { onClose: () => void }) {
                 <tr key={c.email}>
                   <td>{c.name}</td>
                   <td className="pim-mono">{c.email}</td>
-                  <td className="pim-mono">{c.password}</td>
+                  <td className="pim-mono">{window.location.origin + c.setup_path}</td>
                 </tr>
               ))}
             </tbody>

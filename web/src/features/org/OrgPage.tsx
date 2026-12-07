@@ -238,38 +238,38 @@ function People({ admin, myRole, meId }: { admin: boolean; myRole?: CompanyRole;
 }
 
 /**
- * Сброс пароля администратором: временный пароль показываем один раз, все
+ * Сброс пароля администратором: выдаём одноразовую ссылку, все
  * сеансы сотрудника закрываются — войти можно только с новым паролем.
  */
 function ResetPasswordDialog({ person, onClose }: { person: { id: string; name: string }; onClose: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [temp, setTemp] = useState<string | null>(null);
+  const [setup, setSetup] = useState<string | null>(null);
   const run = async () => {
     setBusy(true);
     try {
-      const r = await api<{ password: string | null }>(`/users/${person.id}/reset-password`, { body: {} });
-      setTemp(r.password);
+      const r = await api<{ setup_path: string | null }>(`/users/${person.id}/reset-password`, { body: {} });
+      setSetup(r.setup_path && window.location.origin + r.setup_path);
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
       setBusy(false);
     }
   };
-  if (temp)
+  if (setup)
     return (
       <Dialog title="Пароль сброшен" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Готово</Button>}>
-        <p className="muted">Передайте пароль лично — он показывается один раз. При входе {person.name.split(' ')[0]} сменит его в профиле.</p>
+        <p className="muted">Передайте ссылку лично. Она действует 24 часа, по ней {person.name.split(' ')[0]} установит новый пароль.</p>
         <div className="card card-tight row" style={{ gap: 8, background: 'var(--surface-2)' }}>
-          Временный пароль: <b className="num">{temp}</b>
+          <input className="input grow" aria-label="Ссылка для установки пароля" readOnly value={setup} onFocus={(e) => e.currentTarget.select()} />
           <Button
             size="sm"
             variant="ghost"
             icon={<Copy size={14} />}
-            aria-label="Скопировать пароль"
+            aria-label="Скопировать ссылку"
             onClick={() => {
-              void navigator.clipboard?.writeText(temp);
-              toast('Пароль скопирован');
+              void navigator.clipboard?.writeText(setup);
+              toast('Ссылка скопирована');
             }}
           />
         </div>
@@ -291,7 +291,7 @@ function ResetPasswordDialog({ person, onClose }: { person: { id: string; name: 
       }
     >
       <p className="muted">
-        {person.name} выйдет на всех устройствах и сможет войти только с новым временным паролем. Пригодится, если сотрудник забыл пароль или его могли узнать.
+        {person.name} выйдет на всех устройствах и установит новый пароль по одноразовой ссылке. Пригодится, если сотрудник забыл пароль или его могли узнать.
       </p>
     </Dialog>
   );
@@ -377,15 +377,15 @@ function InviteDialog({ onClose, canOwner }: { onClose: () => void; canOwner: bo
   const [unit, setUnit] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<{ email: string; temp_password: string } | null>(null);
+  const [done, setDone] = useState<{ email: string; setup_path: string } | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
   const save = async () => {
     setSaving(true);
     try {
-      const r = await api<{ temp_password: string }>('/users', { body: { email: email.trim(), display_name: name.trim(), role, unit_ids: unit ? [unit] : [] } });
+      const r = await api<{ setup_path: string }>('/users', { body: { email: email.trim(), display_name: name.trim(), role, unit_ids: unit ? [unit] : [] } });
       await qc.invalidateQueries({ queryKey: ['users'] });
-      setDone({ email: email.trim(), temp_password: r.temp_password });
+      setDone({ email: email.trim(), setup_path: r.setup_path });
     } catch (e) {
       setErrors(e instanceof ApiError ? { ...e.fields, _: e.message } : { _: (e as Error).message });
     } finally {
@@ -395,21 +395,21 @@ function InviteDialog({ onClose, canOwner }: { onClose: () => void; canOwner: bo
   if (done)
     return (
       <Dialog title="Сотрудник приглашён" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Готово</Button>}>
-        <p className="muted">Передайте данные для входа лично. Временный пароль показывается один раз — после входа его стоит сменить.</p>
+        <p className="muted">Передайте ссылку лично. Она действует 24 часа и позволяет сотруднику установить свой пароль.</p>
         <div className="card card-tight stack" style={{ '--gap': '6px', background: 'var(--surface-2)' } as React.CSSProperties}>
           <span>
             Почта: <b>{done.email}</b>
           </span>
           <span className="row" style={{ gap: 8 }}>
-            Пароль: <b className="num">{done.temp_password}</b>
+            <input className="input grow" aria-label="Ссылка для установки пароля" readOnly value={window.location.origin + done.setup_path} onFocus={(e) => e.currentTarget.select()} />
             <Button
               size="sm"
               variant="ghost"
               icon={<Copy size={14} />}
-              aria-label="Скопировать пароль"
+              aria-label="Скопировать ссылку"
               onClick={() => {
-                void navigator.clipboard?.writeText(done.temp_password);
-                toast('Пароль скопирован');
+                void navigator.clipboard?.writeText(window.location.origin + done.setup_path);
+                toast('Ссылка скопирована');
               }}
             />
           </span>

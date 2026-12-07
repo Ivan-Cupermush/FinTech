@@ -133,8 +133,8 @@ describe('синхронизация 1С', () => {
     };
     const r = await director.post(`/api/v1/integrations/${seeded}/sync`);
     expect(r.status).toBe(200);
-    expect(r.body.data.run).toMatchObject({ status: 'error', error: 'Система недоступна: fetch failed' });
-    expect(r.body.data.integration).toMatchObject({ state: 'error', last_error: 'Система недоступна: fetch failed' });
+    expect(r.body.data.run).toMatchObject({ status: 'error', error: 'Система недоступна. Проверьте адрес и доступность подключения' });
+    expect(r.body.data.integration).toMatchObject({ state: 'error', last_error: 'Система недоступна. Проверьте адрес и доступность подключения' });
     const runs = (await director.get(`/api/v1/integrations/${seeded}/runs`)).body.data;
     expect(runs[0]).toMatchObject({ status: 'error' });
     expect(runs.length).toBeGreaterThanOrEqual(4);
@@ -243,7 +243,7 @@ describe('создание и правка', () => {
     const leak = await director.post('/api/v1/integrations/test', { kind: 'moodle', config: { base_url: DEMO_MOODLE_URL, course_id: 101 }, secret: 'super-secret-token' });
     expect(leak.body.data.ok).toBe(false);
     expect(leak.body.data.message).not.toContain('super-secret-token');
-    expect(leak.body.data.message).toContain('wstoken=••••');
+    expect(leak.body.data.message).not.toContain('wstoken');
   });
 
   it('правка: имя и частота меняются, пароль без нового значения сохраняется', async () => {

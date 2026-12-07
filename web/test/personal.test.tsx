@@ -354,19 +354,19 @@ describe('коллеги', () => {
     expect(screen.getByText(/Настоящее имя — Игорь Лебедев/)).toBeInTheDocument();
   });
 
-  it('администратор сбрасывает пароль и видит временный один раз', async () => {
+  it('администратор выдаёт ссылку для сброса пароля', async () => {
     const members: Member[] = [
       { id: 'u-olga', display_name: 'Ольга Смирнова', position: null, email: 'olga@offix.demo', active: true, role: 'admin', units: [] },
       { id: 'u-anna', display_name: 'Анна Королёва', position: null, email: 'anna@offix.demo', active: true, role: 'member', units: [] },
     ];
-    const calls = mockApi({ ...base, 'GET /users/me': { ...ME, role: 'admin' }, 'GET /users': members, 'GET /org/units': [], 'POST /users/u-anna/reset-password': { password: 'Ab3d-9fGh-Xy2z' } });
+    const calls = mockApi({ ...base, 'GET /users/me': { ...ME, role: 'admin' }, 'GET /users': members, 'GET /org/units': [], 'POST /users/u-anna/reset-password': { setup_path: '/login/setup#fixture' } });
     renderApp('/app/org');
     await userEvent.click(await screen.findByRole('tab', { name: 'Сотрудники' }));
     expect(await screen.findByRole('link', { name: 'Анна Королёва' })).toHaveAttribute('href', '/app/people/u-anna');
     expect(screen.queryByRole('button', { name: 'Сбросить пароль: Ольга Смирнова' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Сбросить пароль: Анна Королёва' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Сбросить пароль?' })).getByRole('button', { name: 'Сбросить' }));
-    expect(await screen.findByText('Ab3d-9fGh-Xy2z')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Ссылка для установки пароля')).toHaveValue(window.location.origin + '/login/setup#fixture');
     expect(calls.find((c) => c.path === '/users/u-anna/reset-password')?.body).toEqual({});
   });
 });

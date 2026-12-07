@@ -65,6 +65,6 @@ export function fakeSystemsFetch(now: () => Date = () => new Date()): FetchLike 
       }
       return json(200, { exception: 'webservice_access_exception', errorcode: 'accessexception', message: 'Access control exception' });
     }
-    throw new TypeError('fetch failed: getaddrinfo ENOTFOUND');
+    throw new Error('В песочнице доступны только встроенные интеграции');
   };
 }

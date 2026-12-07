@@ -58,6 +58,7 @@ export function reportRouter(db: Db, now: () => Date, opts: { mailAvailable?: bo
   };
 
   r.get('/subscription', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ data: await subscription(actorOf(req)) });
   });
 
@@ -74,6 +75,7 @@ export function reportRouter(db: Db, now: () => Date, opts: { mailAvailable?: bo
          enabled = EXCLUDED.enabled, schedule = EXCLUDED.schedule, last_error = NULL, updated_at = EXCLUDED.updated_at`,
       [actor.id, actor.company_id, body.enabled, body.schedule, now().toISOString()],
     );
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ data: await subscription(actor) });
   });
 

@@ -185,11 +185,14 @@ describe('сотрудники', () => {
     expect(byName.body.data[0].units[0].name).toBe('Приём заявок');
   });
 
-  it('приглашение: временный пароль, вход, членство', async () => {
+  it('приглашение: установка пароля, вход, членство', async () => {
     const director = await ctx.as('director');
     const r = await director.post('/api/v1/users', { email: 'new@offix.demo', display_name: 'Новый сотрудник', unit_ids: [ctx.demo.units.hr] });
     expect(r.status).toBe(201);
-    const login = await request(ctx.app).post('/api/v1/auth/login').send({ email: 'new@offix.demo', password: r.body.data.temp_password });
+    const password = 'green-winter-81';
+    const token = (r.body.data.setup_path as string).split('#')[1];
+    expect((await request(ctx.app).post('/api/v1/auth/setup-password').send({ token, password })).status).toBe(204);
+    const login = await request(ctx.app).post('/api/v1/auth/login').send({ email: 'new@offix.demo', password });
     expect(login.status).toBe(200);
   });
 

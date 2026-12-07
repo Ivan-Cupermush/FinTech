@@ -73,8 +73,7 @@ export const SYNC_INTERVAL_LABELS: Record<(typeof SYNC_INTERVALS)[number], strin
 };
 
 /**
- * Адрес системы: только https. Исключение — http на этом же компьютере для
- * проверки и демо: пароли по открытой сети не отправляем.
+ * Подключения передают учётные данные только по HTTPS.
  */
 export function checkIntegrationUrl(raw: string): string | null {
   const s = raw.trim();
@@ -82,16 +81,14 @@ export function checkIntegrationUrl(raw: string): string | null {
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(s)?.[1]?.toLowerCase();
   if (!scheme) return 'Не похоже на адрес: начните с https://';
   const m = URL_RE.exec(s);
-  if (scheme !== 'https' && scheme !== 'http') return 'Нужен защищённый адрес https://';
+  if (scheme !== 'https') return 'Нужен защищённый адрес https://';
   if (!m) return 'Не похоже на адрес: начните с https://';
   const [, , authority = '', , query, hash] = m;
   if (authority.includes('@')) return 'Логин и пароль укажите в отдельных полях, а не в адресе';
   if (query || hash) return 'Укажите адрес без параметров после «?» и «#»';
   const host = authority.replace(/:\d{1,5}$/, '').toLowerCase();
   if (!HOST_RE.test(host)) return 'Не похоже на адрес: начните с https://';
-  if (scheme === 'https') return null;
-  if (LOCAL_HOSTS.has(host)) return null;
-  return 'Нужен защищённый адрес https://';
+  return null;
 }
 
 /** схема://хост[:порт]/путь?запрос#якорь — без зависимости от URL, ядро работает и в приложении. */
@@ -99,7 +96,6 @@ const URL_RE = /^(https?):\/\/([^/?#]*)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i;
 /** Имя хоста (и кириллические домены) или IPv6 в скобках. */
 const HOST_RE = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)*$|^\[[0-9a-f:]+\]$/u;
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** Имя сущности или поля OData: буквы (и кириллица), цифры, подчёркивание. */
 const ODATA_NAME = /^[\p{L}_][\p{L}\p{N}_]{0,99}$/u;

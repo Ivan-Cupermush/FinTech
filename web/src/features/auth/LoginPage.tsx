@@ -42,7 +42,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState<string | null>(null);
   // Песочница для жюри: сервер запущен с OFFIX_SANDBOX=1. Иначе — null, и страница как обычно.
   const sandboxQuery = useSandbox();
-  const sandbox = sandboxQuery.data ?? null;
+  const config = sandboxQuery.data;
+  const sandbox = config?.enabled && config.people.length ? config : null;
+  const canRegister = config?.registration_enabled !== false && !sandbox;
   // Пока не знаем, песочница ли это, не показываем ни демо-людей, ни карточку:
   // иначе на сервере жюри на секунду мелькают чужие сотрудники.
   const checking = sandboxQuery.isPending;
@@ -68,7 +70,7 @@ export function LoginPage() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'login') {
+    if (mode === 'login' || !canRegister) {
       const local: Record<string, string> = {};
       if (!form.email.trim()) local.email = sandbox ? 'Введите логин или почту' : 'Введите почту';
       if (!form.password) local.password = 'Введите пароль';
@@ -98,7 +100,7 @@ export function LoginPage() {
                 : 'Войдите, чтобы увидеть, как движутся ваши цели.'}
           </p>
         </div>
-        <Segmented
+        {canRegister && <Segmented
           label="Вход или регистрация"
           value={mode}
           onChange={(m) => {
@@ -110,7 +112,7 @@ export function LoginPage() {
             { value: 'login', label: 'Вход' },
             { value: 'register', label: 'Новая компания' },
           ]}
-        />
+        />}
         {mode === 'login' && byQr ? (
           <>
             <QrLogin onToken={applyToken} />

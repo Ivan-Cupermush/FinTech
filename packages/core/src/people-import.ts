@@ -327,12 +327,12 @@ export function peopleTemplateCsv(): string {
 export interface ImportedCredential {
   name: string;
   email: string;
-  password: string;
+  setup_path: string;
 }
 
-/** Временные пароли — один раз, файлом для Excel. В offix они хранятся только хешем. */
+/** Файл для Excel с одноразовыми ссылками для новых сотрудников. */
 export function credentialsCsv(list: readonly ImportedCredential[], site: string): string {
-  return toCsv([['ФИО', 'Почта (логин)', 'Временный пароль', 'Где войти'], ...list.map((c) => [c.name, c.email, c.password, site])]);
+  return toCsv([['ФИО', 'Почта (логин)', 'Ссылка для установки пароля'], ...list.map((c) => [c.name, c.email, site + c.setup_path])]);
 }
 
 /**

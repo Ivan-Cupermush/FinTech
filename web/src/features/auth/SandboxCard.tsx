@@ -11,7 +11,7 @@ import { Glass } from '../../ui/fx/Glass';
  * а при ошибке сети карточки просто нет.
  */
 export const useSandbox = () =>
-  useQuery({ queryKey: ['sandbox'], queryFn: () => api<SandboxInfo>('/auth/sandbox'), staleTime: Infinity, retry: false, select: (d) => (d.enabled && d.people.length ? d : null) });
+  useQuery({ queryKey: ['sandbox'], queryFn: () => api<SandboxInfo>('/auth/sandbox'), staleTime: Infinity, retry: false });
 
 export function SandboxCard({ info, busy, onPick }: { info: SandboxInfo; busy: string | null; onPick: (p: SandboxPerson) => void }) {
   return (

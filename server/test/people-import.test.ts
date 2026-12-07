@@ -65,15 +65,19 @@ describe('импорт сотрудников', () => {
     const r = await d.post(`${API}/users/import`, { ...tableOf(FILE), dry_run: false });
     expect(r.status).toBe(201);
     expect(r.body.data).toMatchObject({ created: 4, units_created: 2 });
-    const creds: { name: string; email: string; password: string }[] = r.body.data.credentials;
+    const creds: { name: string; email: string; setup_path: string }[] = r.body.data.credentials;
     expect(creds.map((c) => c.email).sort()).toEqual(['guest@uni.ru', 'koltsova@uni.ru', 'petrov@uni.ru', 'sidorova@uni.ru']);
-    expect(creds[0]!.password).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
+    expect(creds[0]!.setup_path).toMatch(/^\/login\/setup#[A-Za-z0-9_-]{43}$/);
 
     // Пароль хранится только хешем, и по нему можно войти.
     const petrov = creds.find((c) => c.email === 'petrov@uni.ru')!;
-    const hash = (await ctx.db.query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE email = 'petrov@uni.ru'`)).rows[0]!.password_hash;
-    expect(hash).not.toContain(petrov.password);
-    expect((await login('petrov@uni.ru', petrov.password)).status).toBe(200);
+    const token = petrov.setup_path.split('#')[1]!;
+    const setPassword = 'orange-leaf-12';
+    const row = (await ctx.db.query<{ password_setup_hash: string }>(`SELECT password_setup_hash FROM users WHERE email = 'petrov@uni.ru'`)).rows[0]!;
+    expect(row.password_setup_hash).toHaveLength(64);
+    expect(row.password_setup_hash).not.toContain(token);
+    expect((await request(ctx.app).post('/api/v1/auth/setup-password').send({ token, password: setPassword })).status).toBe(204);
+    expect((await login('petrov@uni.ru', setPassword)).status).toBe(200);
 
     const members = (await ctx.db.query<{ email: string; role: string; unit: string | null; is_manager: boolean | null; parent: string | null; unit_type: string | null }>(
       `SELECT u.email, m.role, o.name AS unit, mm.is_manager, p.name AS parent, o.unit_type

@@ -56,6 +56,10 @@ export function functionsRouter(db: Db, rt: Realtime): Router {
     if (blocked) throw moduleDisabled(MODULES.find((m) => m.functions.includes(blocked))!.key);
     const box = inbox();
     const data = await db.tx(async (q) => {
+      await q.query(
+        'SELECT user_id FROM company_members WHERE company_id = $1 AND user_id IN ($2, $3) ORDER BY user_id FOR UPDATE',
+        [actor.company_id, actor.id, id],
+      );
       const ctx = await loadDelegation(q, actor.company_id);
       const reason = canChangeFunctions(ctx, actor.id, id);
       if (reason) throw reason === 'Сотрудник не найден' ? notFound(reason) : forbidden(reason);

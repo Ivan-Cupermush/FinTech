@@ -30,7 +30,7 @@ export const accountApi = {
   qrInfo: (token: string) => api<QrLoginInfo>(`/account/qr/${token}`),
   qrApprove: (token: string) => api<QrLoginInfo>(`/account/qr/${token}/approve`, { body: {} }),
   qrDecline: (token: string) => api<QrLoginInfo>(`/account/qr/${token}/decline`, { body: {} }),
-  resetPassword: (userId: string, password?: string) => api<{ password: string | null }>(`/users/${userId}/reset-password`, { body: password ? { password } : {} }),
+  resetPassword: (userId: string, password?: string) => api<{ setup_path: string | null }>(`/users/${userId}/reset-password`, { body: password ? { password } : {} }),
 };
 
 /** Функции сотрудника: что включил или отключил руководитель. */

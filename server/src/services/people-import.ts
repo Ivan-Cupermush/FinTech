@@ -1,14 +1,13 @@
-import { randomInt } from 'node:crypto';
-import { checkNesting, planPeopleImport, tempPassword, unitIndex, unitPathKey, type CompanyRole, type ImportedCredential, type OrgUnit, type PeopleMapping, type PeoplePlan } from '@offix/core';
-import { hashPassword, type AuthedActor } from '../auth/auth';
+import { checkNesting, planPeopleImport, unitIndex, unitPathKey, type CompanyRole, type ImportedCredential, type OrgUnit, type PeopleMapping, type PeoplePlan } from '@offix/core';
+import type { AuthedActor } from '../auth/auth';
+import { issuePasswordSetup, NO_PASSWORD } from './password-setup';
 import type { Db, Queryable } from '../db/db';
 import { invalid } from '../http/errors';
 import { audit } from './audit';
 
 /**
  * Импорт сотрудников и структуры: план (что будет с каждой строкой) и его
- * выполнение одной транзакцией. Пароли временные, показываются один раз и
- * хранятся только хешем.
+ * выполнение одной транзакцией. Сотрудники сами устанавливают пароль по приглашению.
  */
 
 async function context(q: Queryable, actor: AuthedActor, emails: string[]) {
@@ -40,20 +39,11 @@ export interface ImportResult {
 }
 
 /**
- * Выполнить план. Пароли хешируем до транзакции (bcrypt — это время), а в
- * транзакции план пересчитываем: если за это время кто-то занял почту или
- * удалил подразделение, строка не создастся криво.
+ * Пересчитываем план перед созданием сотрудников и приглашений в одной транзакции.
  */
-export async function runPeopleImport(db: Db, actor: AuthedActor, rows: string[][], lines: number[], mapping: PeopleMapping): Promise<ImportResult> {
+export async function runPeopleImport(db: Db, actor: AuthedActor, rows: string[][], lines: number[], mapping: PeopleMapping, now: Date): Promise<ImportResult> {
   const first = await planForCompany(db, actor, rows, lines, mapping);
   if (!first.plan.counts.new) throw invalid('Некого добавлять', { rows: 'В файле нет новых сотрудников без ошибок' });
-  const secrets = new Map<string, { password: string; hash: string }>();
-  for (const r of first.plan.rows) {
-    if (r.status !== 'new') continue;
-    const password = tempPassword((n) => randomInt(n));
-    secrets.set(r.email, { password, hash: await hashPassword(password) });
-  }
-
   return db.tx(async (q) => {
     const { plan, units } = await planForCompany(q, actor, rows, lines, mapping);
     const index = unitIndex(units);
@@ -80,11 +70,9 @@ export async function runPeopleImport(db: Db, actor: AuthedActor, rows: string[]
     const credentials: ImportedCredential[] = [];
     for (const r of plan.rows) {
       if (r.status !== 'new') continue;
-      const secret = secrets.get(r.email);
-      if (!secret) continue; // строка стала новой только сейчас — пусть повторят импорт
       const { rows: ins } = await q.query<{ id: string }>(`INSERT INTO users (email, password_hash, display_name, position) VALUES ($1, $2, $3, $4) RETURNING id`, [
         r.email,
-        secret.hash,
+        NO_PASSWORD,
         r.name,
         r.position,
       ]);
@@ -96,7 +84,7 @@ export async function runPeopleImport(db: Db, actor: AuthedActor, rows: string[]
         if (unitId) await q.query(`INSERT INTO org_memberships (company_id, user_id, unit_id, is_manager, is_primary) VALUES ($1, $2, $3, $4, true)`, [actor.company_id, id, unitId, r.is_manager]);
       }
       await audit(q, { company_id: actor.company_id, entity_type: 'member', entity_id: id, actor_id: actor.id, event_type: 'member.invited', new_values: { email: r.email, role: r.role, via: 'import' } });
-      credentials.push({ name: r.name, email: r.email, password: secret.password });
+      credentials.push({ name: r.name, email: r.email, setup_path: await issuePasswordSetup(q, id, now) });
     }
     await audit(q, {
       company_id: actor.company_id,
