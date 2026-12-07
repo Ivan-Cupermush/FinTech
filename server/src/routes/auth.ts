@@ -35,6 +35,7 @@ export function authRouter(db: Db, secret: string, opts: { rateLimit?: boolean; 
   }
 
   r.post('/login', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const { email, password } = parseBody(z.object({ email: z.string().max(254), password: z.string().max(200) }), req.body);
     const { rows } = await db.query<{ id: string; password_hash: string; display_name: string; company_id: string; company_name: string; role: string; active: boolean }>(
       `SELECT u.id, u.password_hash, u.display_name, u.active, m.company_id, c.name AS company_name, m.role
@@ -134,6 +135,7 @@ export function authRouter(db: Db, secret: string, opts: { rateLimit?: boolean; 
 
   /** Быстрый старт: компания и её владелец за один шаг. Структуру можно добавить позже. */
   r.post('/register', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     if (opts.registrationEnabled === false) throw new ApiError('FORBIDDEN', 'Открытая регистрация отключена. Запросите приглашение');
     const body = parseBody(
       z.object({

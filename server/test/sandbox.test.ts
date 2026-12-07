@@ -70,7 +70,7 @@ describe('песочница для жюри', () => {
 
   it('без песочницы список пуст, и вход по таким логинам — обычный', async () => {
     const r = await request(appFor(db, false)).get(`${API}/auth/sandbox`);
-    expect(r.body.data).toEqual({ enabled: false, company_name: null, people: [] });
+    expect(r.body.data).toEqual({ enabled: false, company_name: null, people: [], registration_enabled: true });
     const plain = await setup();
     const empty = await request(plain.app).get(`${API}/auth/sandbox`);
     expect(empty.body.data.enabled).toBe(false);

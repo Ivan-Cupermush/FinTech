@@ -132,17 +132,16 @@ describe('POST /api/v1/goals — создание цели (ТЗ 4.10)', () => {
     expect(r.status).toBe(409);
   });
 
-  it('ошибка при создании KPI откатывает всю транзакцию', async () => {
+  it('при слишком большом значении KPI цель не создаётся', async () => {
     const olga = await ctx.as('olga');
     const title = 'Цель с ломающимся KPI';
-    // Обходим проверки ядра: unit длиннее 30 символов отвергнет сама база на вставке KPI.
     const r = await olga.post('/api/v1/goals', {
       ...validGoal(ctx.demo.users.olga),
       title,
       metrics: [{ name: 'Ок', unit: 'minutes', baseline: 10, target: 5, direction: 'decrease' }, { name: 'Ок2', unit: 'minutes', baseline: 1e20, target: 5, direction: 'decrease' }],
     });
-    expect(r.status).toBe(500);
-    expect(r.body.error.message).toBe('Внутренняя ошибка сервера');
+    expect(r.status).toBe(422);
+    expect(r.body.error.fields['metrics.1.baseline']).toMatch(/100 трлн/);
     expect(JSON.stringify(r.body)).not.toMatch(/numeric|overflow|SQL/i);
     const { rows } = await ctx.db.query(`SELECT COUNT(*)::int AS n FROM goals WHERE title = $1`, [title]);
     expect(rows[0]).toEqual({ n: 0 });

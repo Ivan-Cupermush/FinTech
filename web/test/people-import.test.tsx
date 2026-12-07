@@ -126,7 +126,7 @@ describe('импорт сотрудников на сайте', () => {
     expect(within(done).getByRole('alert')).toHaveTextContent('Ссылки ещё не скачаны');
     await userEvent.click(within(done).getByRole('button', { name: 'Скачать приглашения' }));
     const csv = await blobs.at(-1)!.text();
-    expect(csv).toContain('koltsova@uni.ru;invite-0');
+    expect(csv).toContain('koltsova@uni.ru;' + window.location.origin + '/login/setup#invite-0');
     await userEvent.click(within(done).getByRole('button', { name: 'Готово' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
