@@ -57,9 +57,9 @@ export async function propose(transcript: string, select: NonNullable<AiProvider
 }
 
 /** Единственный вход — байты аудио. В argv, логах и окружении нет текста, имён файлов и секретов API. */
-export function transcribe(audio: Buffer, python: string, script: string, model: string): Promise<string> {
+export function transcribe(audio: Buffer, python: string, script: string, model: string, onDuration?: (seconds: number) => void): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(python, ['-I', script, model, process.env.MEETING_DEVICE === 'cuda' ? 'cuda' : 'cpu'], {
+    const child = spawn(python, ['-I', script, model, process.env.MEETING_DEVICE === 'cuda' ? 'cuda' : 'cpu', ...(onDuration ? ['--measure'] : [])], {
       windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], timeout: 2 * 60 * 60_000, killSignal: 'SIGKILL',
       env: { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH, PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HF_HUB_OFFLINE: '1', OMP_NUM_THREADS: '4' },
     });
@@ -73,6 +73,12 @@ export function transcribe(audio: Buffer, python: string, script: string, model:
     child.stdin.on('error', () => child.kill('SIGKILL'));
     child.stdin.end(audio);
     child.once('close', code => {
+      if (onDuration) {
+        const match = /^duration=(\d+(?:\.\d+)?)\r?\n/m.exec(text);
+        if (!match || Number(match[1]) <= 0) return reject(new Error('ASR duration'));
+        onDuration(Number(match[1]));
+        text = text.slice(match.index + match[0].length);
+      }
       if (code !== 0 || !text.trim() || text.length > 300_000 || text.includes('\0')) reject(new Error('ASR'));
       else resolve(text.trim());
     });

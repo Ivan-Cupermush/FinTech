@@ -43,7 +43,13 @@ def main():
     directory = sys.argv[1]
     if not os.path.isdir(directory):
         raise ValueError("local model directory required")
-    audio = decode(sys.stdin.buffer.read(96 * 1024 * 1024 + 1))
+    raw = sys.stdin.buffer.read(96 * 1024 * 1024 + 1)
+    if len(raw) > 96 * 1024 * 1024:
+        raise ValueError("size")
+    audio = decode(raw)
+    del raw
+    if sys.argv[3:] == ["--measure"]:
+        sys.stdout.buffer.write(f"duration={len(audio) / 16000}\n".encode("ascii"))
     device = sys.argv[2]
     precision = "int8_float16" if device == "cuda" else "int8"
     model = WhisperModel(directory, device=device, compute_type=precision,

@@ -43,6 +43,7 @@ export interface OllamaOptions {
   embedModel: string;
   chatModel: string;
   fetch?: AiFetch;
+  cpuOnly?: boolean;
   /** Сколько ждать ответа модели; векторы — короче. */
   timeoutMs?: number;
 }
@@ -62,6 +63,7 @@ export class AiUnavailableError extends Error {
 export function ollamaProvider(o: OllamaOptions): AiProvider {
   const base = o.url.replace(/\/+$/, '');
   const f: AiFetch = o.fetch ?? fetch;
+  const cpu = o.cpuOnly ? { num_gpu: 0, num_thread: 4 } : undefined;
   const timeout = o.timeoutMs ?? 120_000;
   const call = async <T>(path: string, body: object, ms: number): Promise<T> => {
     let res: Awaited<ReturnType<AiFetch>>;
@@ -83,7 +85,7 @@ export function ollamaProvider(o: OllamaOptions): AiProvider {
     chatModel: o.chatModel,
     async embed(texts) {
       if (!texts.length) return [];
-      const out = await call<{ embeddings?: unknown }>('/api/embed', { model: o.embedModel, input: texts }, Math.min(timeout, 60_000));
+      const out = await call<{ embeddings?: unknown }>('/api/embed', { model: o.embedModel, input: texts, options: cpu }, Math.min(timeout, 60_000));
       const v = out.embeddings;
       if (!Array.isArray(v) || v.length !== texts.length || !v.every((e) => Array.isArray(e) && e.length > 0 && e.every((x) => typeof x === 'number'))) {
         throw new AiUnavailableError('Нейросеть вернула векторы не того вида');
@@ -91,14 +93,14 @@ export function ollamaProvider(o: OllamaOptions): AiProvider {
       return v as number[][];
     },
     async generate(prompt) {
-      const out = await call<{ response?: unknown }>('/api/generate', { model: o.chatModel, prompt, stream: false, options: { temperature: 0.2 } }, timeout);
+      const out = await call<{ response?: unknown }>('/api/generate', { model: o.chatModel, prompt, stream: false, options: { ...cpu, temperature: 0.2 } }, timeout);
       if (typeof out.response !== 'string' || !out.response.trim()) throw new AiUnavailableError('Нейросеть вернула пустой ответ');
       return out.response.trim();
     },
     async structured(prompt, schema) {
       const out = await call<{ response?: unknown; done_reason?: string }>('/api/generate', {
         model: o.chatModel, prompt, format: schema, stream: false, think: false,
-        options: { temperature: 0, num_ctx: 8192, num_predict: 1800 },
+        options: { ...cpu, temperature: 0, num_ctx: 8192, num_predict: 1800 },
       }, timeout);
       if (typeof out.response !== 'string' || out.done_reason === 'length') throw new AiUnavailableError();
       try { return JSON.parse(out.response); } catch { throw new AiUnavailableError(); }
@@ -132,6 +134,7 @@ export function aiProviderFromEnv(env: NodeJS.ProcessEnv = process.env, f?: AiFe
   }
   return ollamaProvider({
     url,
+    cpuOnly: env.OLLAMA_CPU_ONLY === '1',
     embedModel: env.OLLAMA_EMBED_MODEL?.trim() || 'nomic-embed-text',
     chatModel: env.OLLAMA_CHAT_MODEL?.trim() || 'qwen2.5:7b',
     timeoutMs: Number(env.OLLAMA_TIMEOUT_MS) > 0 ? Number(env.OLLAMA_TIMEOUT_MS) : undefined,

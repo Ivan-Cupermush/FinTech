@@ -88,3 +88,16 @@ it('шифрует запись, ограничивает доступ, созд
   expect((await actor.get('/api/v1/tasks/' + task.body.data.id)).status).toBe(200);
   await db.close();
 }, 60_000);
+
+it('в профиле CPU задаёт четыре потока и не выгружает слои на GPU', async () => {
+  const calls: string[] = [];
+  const local = aiProviderFromEnv({ KNOWLEDGE_AI: 'ollama', OLLAMA_CPU_ONLY: '1' }, async (url, init) => {
+    calls.push(new URL(url).pathname);
+    expect(JSON.parse(init.body!).options).toMatchObject({ num_gpu: 0, num_thread: 4 });
+    return { ok: true, status: 200, json: async () => ({ embeddings: [[0.5]], response: '{"tasks":[]}' }) };
+  });
+  await local.embed(['регламент']);
+  await local.structured!('совещание', { type: 'object' });
+  await local.generate!('вопрос');
+  expect(calls).toEqual(['/api/embed', '/api/generate', '/api/generate']);
+});
