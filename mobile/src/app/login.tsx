@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { COMPANY_ROLE_LABELS, type SandboxInfo } from '@offix/core';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError, createClient, normalizeBaseUrl } from '../lib/client';
+import { ApiError, createClient, serverAddress } from '../lib/client';
 import { roleLine, sandboxPeople } from '../lib/modules';
 import { useSession } from '../lib/session';
 import { font, usePalette } from '../lib/theme';
@@ -32,12 +32,18 @@ export default function Login() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // Песочница для жюри: тот же сервер, что в поле адреса. Нет песочницы или нет связи — обычный вход.
-  const probe = useMemo(() => createClient({ baseUrl: () => normalizeBaseUrl(server), token: () => null }), [server]);
-  const sandbox = useQuery({ queryKey: ['sandbox', server], queryFn: () => probe<SandboxInfo>('/auth/sandbox'), retry: false, staleTime: 60_000 });
+  const address = serverAddress(server, __DEV__);
+  const probe = useMemo(() => createClient({ baseUrl: () => address ?? '', token: () => null }), [address]);
+  const sandbox = useQuery({ queryKey: ['sandbox', address], enabled: !!address && !showServer, queryFn: () => probe<SandboxInfo>('/auth/sandbox'), retry: false, staleTime: 60_000 });
   const people = sandboxPeople(sandbox.data);
 
   const run = async (key: string, e: string, pw: string) => {
+    if (busy) return;
+    if (!address) {
+      setShowServer(true);
+      setMessage('Укажите HTTPS-адрес сервера Offix или выберите вход в mesNation.');
+      return;
+    }
     const local: Record<string, string> = {};
     if (!e.trim()) local.email = people.length ? 'Введите логин или почту' : 'Введите почту';
     if (!pw) local.password = 'Введите пароль';
@@ -71,19 +77,12 @@ export default function Login() {
               </View>
               <View style={{ gap: 14 }}>
                 <Text variant="h1" style={{ color: '#fff', fontSize: 32, lineHeight: 34, letterSpacing: -1.2 }}>
-                  Цели, которые{'\n'}двигают цифры
+                  Работа команды
                 </Text>
-                <Glass radius={18} style={{ alignSelf: 'flex-start' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 14, paddingVertical: 10 }} accessibilityLabel="Время согласования: было 40, сейчас 36,5, цель 30 минут">
-                    <Text style={{ color: 'rgba(255,255,255,0.6)', fontFamily: font.semibold, fontSize: 18 }}>40 →</Text>
-                    <Text style={{ color: '#fff', fontFamily: font.bold, fontSize: 22 }}>36,5</Text>
-                    <Text style={{ color: 'rgba(255,255,255,0.6)', fontFamily: font.semibold, fontSize: 18 }}>→ 30 мин</Text>
-                  </View>
-                </Glass>
+                <Button title="Войти в mesNation · offixcrm.ru" variant="secondary" disabled={!!busy} onPress={() => router.push('/workplace')} />
               </View>
             </View>
           </Hero>
-          {/* Песочница — сразу под шапкой: жюри видит, под кем войти, без прокрутки. */}
           {people.length > 0 && (
             <View style={{ borderRadius: 28, overflow: 'hidden', backgroundColor: '#0a0c2e' }}>
               <GradientBackdrop variant="hero" />
@@ -96,13 +95,13 @@ export default function Login() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text variant="caption" style={{ color: 'rgba(255,255,255,0.75)', fontFamily: font.semibold, letterSpacing: 0.6 }}>
-                          ПЕСОЧНИЦА ДЛЯ ЖЮРИ
+                          ТЕСТОВЫЙ СЕРВЕР
                         </Text>
                         <Text style={{ color: '#fff', fontFamily: font.bold, fontSize: 18 }}>{sandbox.data?.company_name ?? 'Университет'}</Text>
                       </View>
                     </View>
                     <Text variant="small" style={{ color: 'rgba(255,255,255,0.86)' }}>
-                      Продажи и выплаты выключены — университету они не нужны. Нажмите на сотрудника, чтобы войти; пароль совпадает с логином.
+                      Выберите сотрудника для входа с учебными данными.
                     </Text>
                     {people.map((d) => (
                       <Pressable
@@ -135,7 +134,7 @@ export default function Login() {
               </View>
             </View>
           )}
-          <Text tone="muted">Войдите, чтобы увидеть, что под угрозой и кому нужна помощь.</Text>
+          <Text variant="title">{people.length ? 'Вход в тестовый Offix' : 'Вход в Offix'}</Text>
           <View style={{ gap: 14 }}>
             {people.length ? (
               <Input label="Логин или почта" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="username" error={errors.email} placeholder="rector" />
@@ -153,7 +152,7 @@ export default function Login() {
             <Button title="Войти" onPress={() => run('form', email, password)} loading={busy === 'form'} icon={<ArrowRight size={18} color={p.bg} />} />
           </View>
           {/* Пока не ясно, песочница ли это, демо-людей не показываем: иначе они мелькают. */}
-          {people.length === 0 && !sandbox.isPending && (
+          {__DEV__ && people.length === 0 && !sandbox.isPending && (
           <View style={{ gap: 10 }}>
             <Text variant="eyebrow" tone="faint">
               Демо-университет · вход в один тап
@@ -198,7 +197,7 @@ export default function Login() {
                 Лицензии и благодарности
               </Text>
             </Pressable>
-            {showServer && <Input label="Адрес сервера" value={server} onChangeText={setServer} autoCapitalize="none" keyboardType="url" hint="Например, https://offix.example.ru — /api/v1 добавим сами" />}
+            {showServer && <Input label="Адрес сервера" value={server} editable={!busy} onChangeText={(text) => { setPassword(''); setServer(text); }} autoCapitalize="none" keyboardType="url" hint="Например, https://offix.example.ru — /api/v1 добавим сами" />}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

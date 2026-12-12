@@ -46,6 +46,7 @@ export default function RootLayout() {
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="login" options={{ headerShown: false }} />
+              <Stack.Screen name="workplace" options={{ title: 'mesNation · offixcrm.ru' }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="goal/[id]" options={{ title: 'Цель' }} />
               <Stack.Screen name="goal/new" options={{ title: 'Новая цель', presentation: 'modal' }} />

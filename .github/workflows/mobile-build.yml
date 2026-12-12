@@ -1,0 +1,92 @@
+name: Mobile preview
+on:
+  pull_request:
+    paths: ['mobile/**', 'packages/core/**', '.github/workflows/mobile-build.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'packages/core/**', '.github/workflows/mobile-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_API_URL: https://offix.45-83-87-35.sslip.io
+  EAS_BUILD_PROFILE: preview
+  EXPO_NO_TELEMETRY: '1'
+  CI: '1'
+
+jobs:
+  preview:
+    name: preview-${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+          - platform: ios
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npx --no-install expo prebuild --platform ${{ matrix.platform }} --no-install
+      - name: Build standalone test APK with a fresh preview key
+        if: matrix.platform == 'android'
+        run: |
+          cd android
+          keytool -genkeypair -keystore "$RUNNER_TEMP/preview.jks" -alias androiddebugkey \
+            -storepass android -keypass android -keyalg RSA -keysize 3072 -validity 365 \
+            -dname "CN=Offix Preview"
+          cp "$RUNNER_TEMP/preview.jks" app/debug.keystore
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,x86_64
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/offix-preview.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose --print-certs ../dist/offix-preview.apk
+          cd ../dist
+          sha256sum offix-preview.apk > SHA256SUMS
+      - name: Build iOS simulator app
+        if: matrix.platform == 'ios'
+        run: |
+          cd ios
+          pod install
+          workspace=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ios-build" CODE_SIGNING_ALLOWED=NO build
+          mkdir -p ../dist
+          app=$(find "$RUNNER_TEMP/ios-build/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -d "$app"
+          ditto -c -k --keepParent "$app" ../dist/offix-simulator.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offix-${{ matrix.platform }}-${{ github.sha }}
+          path: mobile/dist/
+          if-no-files-found: error
+          retention-days: 14
