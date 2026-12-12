@@ -32,12 +32,13 @@ it('в цель отправляет только выбранное поруч�
   const calls = mockApi({
     'GET /meetings/m/minutes': { enabled: true, minutes: {
       id: 'record', state: 'ready', has_audio: false, expires_at: '2026-12-19T13:00:00Z', transcript: 'Закрытый текст',
-      drafts: [{ id: 'a', title: 'Отчёт', evidence: 'Первая реплика' }, { id: 'b', title: 'План', evidence: 'Вторая реплика' }],
+      drafts: [{ id: 'a', title: 'Отчёт', evidence: '[05:12] Первая реплика' }, { id: 'b', title: 'План', evidence: '[65:20] Вторая реплика' }],
     } },
     'GET /goals': [{ id: 'g', title: 'Продажи' }], 'GET /users': [], 'POST /tasks': { id: 'task' },
   });
   mount();
   await screen.findByRole('option', { name: 'Продажи' });
+  expect(screen.queryByRole('button', { name: /Открыть запись/ })).not.toBeInTheDocument();
   expect(calls.filter(c => c.method === 'POST')).toHaveLength(0);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Поручение 2' }));
   fireEvent.change(screen.getByLabelText('Название поручения 2'), { target: { value: 'Сверить план' } });
@@ -47,4 +48,31 @@ it('в цель отправляет только выбранное поруч�
     path: '/tasks', method: 'POST', body: { title: 'Сверить план', goal_id: 'g', due_at: null, assignee_id: null,
       meeting_draft: { minutes_id: 'record', id: 'b' } },
   }]));
+});
+
+it('открывает запись рядом с поручением и перематывает к реплике без повторной загрузки', async () => {
+  vi.stubGlobal('URL', class extends URL {
+    static override createObjectURL = vi.fn(() => 'blob:record');
+    static override revokeObjectURL = vi.fn();
+  });
+  const calls = mockApi({
+    'GET /meetings/m/minutes': { enabled: true, minutes: {
+      id: 'record', state: 'ready', has_audio: true, expires_at: '2026-12-19T13:00:00Z', transcript: 'Закрытый текст',
+      drafts: [{ id: 'a', title: 'Отчёт', evidence: '[05:12] Первая реплика' }, { id: 'b', title: 'План', evidence: '[65:20] Вторая реплика' }],
+    } },
+    'GET /meetings/m/minutes/audio': () => new Response(new Blob(['test audio'], { type: 'audio/webm' })),
+    'GET /goals': [], 'GET /users': [],
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть запись с 05:12' }));
+  const first = await screen.findByLabelText<HTMLAudioElement>('Запись с 05:12');
+  fireEvent.loadedMetadata(first);
+  expect(first.currentTime).toBe(312);
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть запись с 65:20' }));
+  const second = await screen.findByLabelText<HTMLAudioElement>('Запись с 65:20');
+  fireEvent.loadedMetadata(second);
+  expect(second.currentTime).toBe(3920);
+  expect(first).not.toBeInTheDocument();
+  expect(calls.filter(c => c.path.endsWith('/audio'))).toHaveLength(1);
+  expect(calls.filter(c => c.method === 'POST')).toHaveLength(0);
 });

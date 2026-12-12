@@ -8,14 +8,18 @@ const stop = (m: MediaRecorder) => {
   if (m.state !== 'inactive') m.stop();
   m.stream.getTracks().forEach(t => t.stop());
 };
-export function Preview({ blob }: { blob: Blob }) {
+export function Preview({ blob, startAt, label }: { blob: Blob; startAt?: number; label?: string }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     const src = URL.createObjectURL(blob);
     setUrl(src);
     return () => URL.revokeObjectURL(src);
   }, [blob]);
-  return <audio controls preload="metadata" src={url || undefined} />;
+  return <audio controls preload="metadata" src={url || undefined} aria-label={label}
+    onLoadedMetadata={startAt === undefined ? undefined : e => {
+      const audio = e.currentTarget;
+      audio.currentTime = Number.isFinite(audio.duration) ? Math.min(startAt, audio.duration) : startAt;
+    }} />;
 }
 
 export function Recorder({ path, refresh, onDirty }: { path: string; refresh: () => void; onDirty: (value: boolean) => void }) {
