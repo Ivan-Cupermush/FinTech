@@ -23,6 +23,8 @@ import { authRouter } from './routes/auth';
 import { discussionsRouter } from './routes/discussions';
 import { goalsRouter } from './routes/goals';
 import { integrationsRouter } from './routes/integrations';
+import { minutesRouter } from './routes/minutes';
+import { localEngine, type MinutesEngine } from './services/minutes';
 import { meetingsRouter } from './routes/meetings';
 import { metricsRouter } from './routes/metrics';
 import { reportRouter } from './routes/report';
@@ -63,9 +65,10 @@ export interface AppOptions {
   media?: MediaStore;
   /** База знаний с ИИ; не задана — нейросеть по окружению (KNOWLEDGE_AI), иначе встроенный поиск. */
   knowledge?: KnowledgeService;
+  minutes?: { engine?: MinutesEngine; wake?: () => Promise<void> };
 }
 
-export function createApp({ db, config, now = () => new Date(), rateLimit, integrationFetch = fetchIntegration, realtime = noRealtime, messagePush, media, knowledge }: AppOptions): Express {
+export function createApp({ db, config, now = () => new Date(), rateLimit, integrationFetch = fetchIntegration, realtime = noRealtime, messagePush, media, knowledge, minutes }: AppOptions): Express {
   const store = media ?? createMediaStore(config.uploads ?? loadUploadsConfig(), config.jwtSecret);
   const kb = knowledge ?? createKnowledgeService(db, store, { provider: aiProviderFromEnv(), now });
   const app = express();
@@ -173,6 +176,7 @@ export function createApp({ db, config, now = () => new Date(), rateLimit, integ
   v1.use('/notifications', notificationsRouter(db));
   v1.use('/metrics', metricsRouter(db, now));
   v1.use('/meetings', meetingsRouter(db, now));
+  if (!config.sandbox) v1.use('/meetings', minutesRouter(db, minutes?.engine ?? localEngine(kb.provider), minutes?.wake));
   v1.use('/report', reportRouter(db, now, { mailAvailable: !!config.mail?.enabled }));
   v1.use('/push', pushRouter(db));
   v1.use('/templates', templatesRouter(db, now));
