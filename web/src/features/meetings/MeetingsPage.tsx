@@ -17,6 +17,7 @@ const periods = [{ value: 'upcoming', label: 'Предстоящие' }, { value
 function MeetingCard({ meeting }: { meeting: Meeting }) {
   const me = useMe();
   const [opened, setOpened] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const owner = meeting.participants.find(p => p.id === meeting.organizer_id);
   return (
     <article className="card card-tight stack" style={{ '--gap': '8px' } as React.CSSProperties}>
@@ -28,8 +29,11 @@ function MeetingCard({ meeting }: { meeting: Meeting }) {
       {owner && <p className="muted">Ответственный · {owner.display_name}</p>}
       {me.data && me.data.id === meeting.organizer_id && me.data.role !== 'observer' && (
         <div>
-          <Button aria-expanded={opened} onClick={() => setOpened(!opened)}>{opened ? 'Свернуть материалы' : 'Запись и поручения'}</Button>
-          <div hidden={!opened}>{opened && <MinutesPanel meeting={meeting} />}</div>
+          <Button aria-expanded={opened} onClick={() => {
+            if (opened && unsaved && !window.confirm('Запись ещё не отправлена. Закрыть и потерять запись?')) return;
+            setOpened(!opened);
+          }>{opened ? 'Свернуть материалы' : 'Запись и поручения'}</Button>
+          <div hidden={!opened}>{opened && <MinutesPanel meeting={meeting} onDirty={setUnsaved} />}</div>
         </div>
       )}
     </article>

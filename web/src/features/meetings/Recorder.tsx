@@ -18,7 +18,7 @@ export function Preview({ blob }: { blob: Blob }) {
   return <audio controls preload="metadata" src={url || undefined} />;
 }
 
-export function Recorder({ path, refresh }: { path: string; refresh: () => void }) {
+export function Recorder({ path, refresh, onDirty }: { path: string; refresh: () => void; onDirty: (value: boolean) => void }) {
   const ref = useRef<MediaRecorder | null>(null);
   const mounted = useRef(true);
   const [confirmed, confirm] = useState(false);
@@ -35,6 +35,10 @@ export function Recorder({ path, refresh }: { path: string; refresh: () => void 
       if (ref.current) stop(ref.current);
     };
   }, []);
+  useEffect(() => {
+    onDirty(!!blob || recording || busy);
+    return () => onDirty(false);
+  }, [blob, recording, busy, onDirty]);
   useEffect(() => {
     if (!recording && !blob) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };

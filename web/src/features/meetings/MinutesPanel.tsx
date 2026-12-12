@@ -91,22 +91,22 @@ function Review({ minutes, refresh }: { minutes: Minutes; refresh: () => void })
   </form>;
 }
 
-export function MinutesPanel({ meeting }: { meeting: Meeting }) {
+export function MinutesPanel({ meeting, onDirty }: { meeting: Meeting; onDirty: (value: boolean) => void }) {
   const path = '/meetings/' + meeting.id + '/minutes';
   const [audio, setAudio] = useState<Blob>();
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
   const q = useQuery({
     queryKey: ['minutes', meeting.id, meeting.organizer_id],
-    queryFn: () => api<Result>(path), gcTime: 0, retry: false,
+    queryFn: () => api<Result>(path), gcTime: 0, retry: false, refetchOnWindowFocus: false,
     refetchInterval: query => {
       const row = query.state.data?.minutes;
-      return row && !['ready', 'failed'].includes(row.state) ? 5000 : 60000;
+      return row ? (['ready', 'failed'].includes(row.state) ? 60000 : 5000) : false;
     },
   });
   const refresh = () => { void q.refetch(); };
   if (q.isPending) return <p>Загружаем материалы…</p>;
-  if (!q.data || q.isError) return <Button onClick={refresh}>Материалы недоступны · Повторить</Button>;
+  if (!q.data) return <Button onClick={refresh}>Материалы недоступны · Повторить</Button>;
   const { minutes: row, enabled } = q.data;
   async function action(run: () => Promise<void>) {
     setBusy(true);
@@ -117,7 +117,7 @@ export function MinutesPanel({ meeting }: { meeting: Meeting }) {
   }
   return <section className="minutes stack" aria-label="Материалы совещания">
     {!enabled && <p>Запись отключена. Для включения администратору нужно настроить локальные модели и ключ хранения.</p>}
-    {!row && enabled && <Recorder path={path} refresh={refresh} />}
+    {!row && enabled && <Recorder path={path} refresh={refresh} onDirty={onDirty} />}
     {row && <>
       <strong role="status">{stages[row.state]}</strong>
       <p className="muted">Только для ответственного · материалы до {meetingTime(row.expires_at)}</p>

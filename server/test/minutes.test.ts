@@ -2,10 +2,22 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { aiProviderFromEnv } from '../src/services/ai';
 import { propose } from '../src/services/meeting-ai';
 import { expireMinutes, minutesWorker, type MinutesEngine } from '../src/services/minutes';
 import { documentAnswer } from '../src/services/document-answer';
 import { NOW, SECRET, setup, validGoal } from './helpers';
+
+it('не отправляет расшифровку во внешнюю Ollama и передаёт схему локальной модели', async () => {
+  const env = { KNOWLEDGE_AI: 'ollama', MEETING_KEY: 'test', OLLAMA_CHAT_MODEL: 'qwen3:8b' };
+  expect(() => aiProviderFromEnv({ ...env, OLLAMA_URL: 'https://external.example' })).toThrow(/loopback/);
+  const local = aiProviderFromEnv(env, async (url, init) => {
+    expect(url).toBe('http://localhost:11434/api/generate');
+    expect(JSON.parse(init.body!)).toMatchObject({ format: { type: 'object' }, think: false, stream: false });
+    return { ok: true, status: 200, json: async () => ({ response: '{"ids":[1]}' }) };
+  });
+  expect(await local.structured!('Вопрос', { type: 'object' })).toEqual({ ids: [1] });
+});
 
 it('выдаёт только исходные цитаты, отбрасывает придуманные номера', async () => {
   const chunks = [{ kind: 'doc' as const, id: 'one', title: 'Отчётность', goal_title: null, score: 0.9, content: 'Срок сдачи — три дня.' }];

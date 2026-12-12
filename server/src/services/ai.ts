@@ -3,7 +3,7 @@ import { BUILTIN_DIM, BUILTIN_MODEL, builtinEmbedding } from '@offix/core';
 /**
  * Нейросеть базы знаний — подключаемая. builtin работает всегда: векторы из
  * слов и цитаты без генерации текста. ollama — локальная модель на своём
- * сервере компании (данные никуда не уходят): векторы и ответ своими словами.
+ * сервере компании: векторы и структурированный выбор цитат.
  */
 export interface AiProvider {
   /** builtin | ollama */
@@ -35,7 +35,7 @@ export function builtinProvider(): AiProvider {
 /** fetch для нейросети: в тестах — поддельный сервер Ollama. */
 export type AiFetch = (
   url: string,
-  init: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal },
+  init: { method: 'GET' | 'POST'; headers?: Record<string, string>; redirect?: 'error'; body?: string; signal?: AbortSignal },
 ) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>;
 
 export interface OllamaOptions {
@@ -66,7 +66,7 @@ export function ollamaProvider(o: OllamaOptions): AiProvider {
   const call = async <T>(path: string, body: object, ms: number): Promise<T> => {
     let res: Awaited<ReturnType<AiFetch>>;
     try {
-      res = await f(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+      res = await f(`${base}${path}`, { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
     } catch {
       throw new AiUnavailableError('Сервер нейросети не отвечает');
     }
@@ -121,8 +121,17 @@ export function ollamaProvider(o: OllamaOptions): AiProvider {
  */
 export function aiProviderFromEnv(env: NodeJS.ProcessEnv = process.env, f?: AiFetch): AiProvider {
   if (env.KNOWLEDGE_AI?.trim().toLowerCase() !== 'ollama') return builtinProvider();
+  const url = env.OLLAMA_URL?.trim() || 'http://localhost:11434';
+  if (env.MEETING_KEY || env.OLLAMA_LOCAL_ONLY === '1') {
+    const endpoint = new URL(url);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname) ||
+        !['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password ||
+        [env.OLLAMA_CHAT_MODEL, env.OLLAMA_EMBED_MODEL].some(m => /(?:-|:)cloud$/i.test(m?.trim() ?? ''))) {
+      throw new Error('Для локальной обработки нужны Ollama на loopback и локальные модели');
+    }
+  }
   return ollamaProvider({
-    url: env.OLLAMA_URL?.trim() || 'http://localhost:11434',
+    url,
     embedModel: env.OLLAMA_EMBED_MODEL?.trim() || 'nomic-embed-text',
     chatModel: env.OLLAMA_CHAT_MODEL?.trim() || 'qwen2.5:7b',
     timeoutMs: Number(env.OLLAMA_TIMEOUT_MS) > 0 ? Number(env.OLLAMA_TIMEOUT_MS) : undefined,
