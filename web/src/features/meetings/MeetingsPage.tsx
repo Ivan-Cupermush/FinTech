@@ -32,7 +32,7 @@ function MeetingCard({ meeting }: { meeting: Meeting }) {
           <Button aria-expanded={opened} onClick={() => {
             if (opened && unsaved && !window.confirm('Запись ещё не отправлена. Закрыть и потерять запись?')) return;
             setOpened(!opened);
-          }>{opened ? 'Свернуть материалы' : 'Запись и поручения'}</Button>
+          }}>{opened ? 'Свернуть материалы' : 'Запись и поручения'}</Button>
           <div hidden={!opened}>{opened && <MinutesPanel meeting={meeting} onDirty={setUnsaved} />}</div>
         </div>
       )}
