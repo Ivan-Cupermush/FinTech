@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
-import { LEGACY_ORIGIN } from '../lib/client';
+import { isWorkplaceUrl, LEGACY_ORIGIN } from '../lib/client';
 import { Button, Text } from '../ui/primitives';
 
 // Отдельная сессия действующего кабинета. Без JS-моста, токена v1 и общих cookies.
@@ -48,7 +48,7 @@ export default function Workplace() {
           onOpenWindow={(): void => {}}
           // Проверяем все переходы сами, включая нестандартные схемы.
           originWhitelist={['*']}
-          onShouldStartLoadWithRequest={({ url }) => url.startsWith(LEGACY_ORIGIN + '/')}
+          onShouldStartLoadWithRequest={({ url }) => isWorkplaceUrl(url)}
           startInLoadingState
           renderLoading={() => <ActivityIndicator style={{ flex: 1 }} />}
           renderError={() => (

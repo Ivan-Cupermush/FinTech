@@ -10,6 +10,7 @@ import { ArchiveButton, ArchiveCard, CheckpointsCard, LightLine, ThanksCard, Wat
 import { Avatar, Button, Card, Empty, Input, Screen, Text } from '../../ui/primitives';
 import { DiscussionLink } from '../../ui/discussion';
 import { TaskFiles } from '../../ui/files';
+import { TaskLinks } from '../../ui/TaskLinks';
 
 /** Задача: главный вопрос — что мешает и что делать дальше. Блокер без причины поставить нельзя. */
 export default function TaskScreen() {
@@ -138,6 +139,7 @@ export default function TaskScreen() {
         </Card>
       )}
 
+      <TaskLinks task={t} />
       {t.dependencies.length > 0 && (
         <Card style={{ gap: 8 }}>
           <Text variant="eyebrow" tone="faint">

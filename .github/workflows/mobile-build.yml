@@ -46,7 +46,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci --no-fund --no-audit
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=moderate
       - run: npm run typecheck
       - run: npm test
       - if: matrix.platform == 'android'
@@ -84,6 +84,8 @@ jobs:
           app=$(find "$RUNNER_TEMP/ios-build/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
           test -d "$app"
           ditto -c -k --keepParent "$app" ../dist/offix-simulator.zip
+          cd ../dist
+          shasum -a 256 offix-simulator.zip > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: offix-${{ matrix.platform }}-${{ github.sha }}

@@ -5,7 +5,7 @@ import { api } from './session';
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/users/me'), staleTime: 60_000 });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/dashboard') });
 export const useGoals = (filter: string) => useQuery({ queryKey: ['goals', filter], queryFn: () => api<GoalSummary[]>(`/goals?${filter}`) });
-export const useRoadmap = (id: string) => useQuery({ queryKey: ['roadmap', id], queryFn: () => api<Roadmap>(`/goals/${id}/roadmap`) });
+export const useRoadmap = (id: string) => useQuery({ queryKey: ['roadmap', id], enabled: !!id, queryFn: () => api<Roadmap>(`/goals/${encodeURIComponent(id)}/roadmap`) });
 export const useTasks = (filter: string) => useQuery({ queryKey: ['tasks', filter], queryFn: () => api<Task[]>(`/tasks?${filter}`) });
 export const useTask = (id: string) => useQuery({ queryKey: ['task', id], queryFn: () => api<TaskDetail>(`/tasks/${id}`) });
 export const useMetrics = () => useQuery({ queryKey: ['metrics'], queryFn: () => api<MetricsReport>('/metrics'), staleTime: 30_000 });

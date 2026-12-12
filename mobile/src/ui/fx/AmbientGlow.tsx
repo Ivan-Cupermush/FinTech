@@ -1,7 +1,57 @@
-import { useColorScheme, View } from 'react-native';
-import { useId } from 'react';
+import { Animated, AppState, Easing, useColorScheme, View } from 'react-native';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useReduceMotion } from './Hero';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { HERO_COLORS } from '../../lib/fx';
+
+/** Неподвижная относительно контента подложка. Двигаем одну текстуру на UI-потоке. */
+export function LivingLight() {
+  const focused = useIsFocused();
+  const reduce = useReduceMotion();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  const phase = useRef(new Animated.Value(0)).current;
+  const dark = useColorScheme() === 'dark';
+  const id = 'orbit' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (reduce || !focused || !active) return;
+    const swing = (toValue: number) => Animated.timing(phase, {
+      toValue, duration: 14500, easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false,
+    });
+    const drift = Animated.loop(Animated.sequence([swing(1), swing(0)]));
+    drift.start();
+    return () => drift.stop();
+  }, [active, focused, phase, reduce]);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: '22%', bottom: 0, left: 0, right: 0, overflow: 'hidden' }}>
+      <Animated.View style={{ position: 'absolute', left: -90, right: -90, top: -50, bottom: -50, opacity: dark ? 0.26 : 0.12,
+        transform: [
+          { translateX: phase.interpolate({ inputRange: [0, 1], outputRange: [-58, 58] }) },
+          { translateY: phase.interpolate({ inputRange: [0, 1], outputRange: [36, -36] }) },
+        ] }}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <RadialGradient id={id} cx="76%" cy="74%" rx="62%" ry="47%">
+              <Stop offset="0" stopColor="#5972ff" />
+              <Stop offset="0.57" stopColor="#8b78ff" stopOpacity={0.55} />
+              <Stop offset="1" stopColor="#836dee" stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient id={id + 'a'} cx="12%" cy="80%" rx="61%" ry="65%">
+              <Stop offset="0" stopColor="#18c6c1" />
+              <Stop offset="1" stopColor="#4281dd" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill={'url(#' + id + ')'} />
+          <Rect width="100%" height="100%" fill={'url(#' + id + 'a)'} />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
 
 /**
  * Мягкое свечение фирменных цветов в шапке экрана: даёт глубину и то,

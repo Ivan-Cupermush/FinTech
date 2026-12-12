@@ -34,6 +34,15 @@ export function normalizeBaseUrl(input: string): string {
 
 export const LEGACY_ORIGIN = 'https://offixcrm.ru';
 
+export function isWorkplaceUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.origin === LEGACY_ORIGIN && url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 /** У рабочего mesNation другая авторизация. Его адрес нельзя подставить в форму v1. */
 export function serverAddress(input: string, development: boolean): string | null {
   try {

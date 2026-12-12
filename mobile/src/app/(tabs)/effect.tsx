@@ -17,28 +17,27 @@ import {
   type Movement,
 } from '@offix/core';
 import { effectRoute } from '../../lib/logic';
-import { useMetrics } from '../../lib/queries';
+import { useMe, useMetrics } from '../../lib/queries';
 import { font, usePalette } from '../../lib/theme';
 import { MovementBar, Sparkline } from '../../ui/effect';
 import { Hero } from '../../ui/fx/Hero';
 import { useModuleOn } from '../../ui/modules';
+import { PageHero } from '../../ui/fx/PageHero';
 import { Button, Card, Empty, Pill, Screen, SectionTitle, Text } from '../../ui/primitives';
 
 /** Эффект: двигает ли работа показатели. Та же картина, что на сайте, в одну колонку. */
 export default function Effect() {
   const q = useMetrics();
   const sales = useModuleOn('sales');
+  const role = useMe().data?.role;
+  const integrations = useModuleOn('integrations') && (role === 'admin' || role === 'owner');
   const r = q.data;
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
-      <View style={{ gap: 6 }}>
-        <Text variant="h1">KPI</Text>
-        <Text variant="eyebrow" tone="faint">
-          {r ? `${r.scope === 'company' ? 'Вся компания' : 'Цели вашей зоны'} · ${r.window_days} дней` : ' '}
-        </Text>
-        <Text tone="muted">Двигает ли работа показатели. Считается по замерам и истории задач, без ручных отчётов.</Text>
-      </View>
+      <PageHero title="KPI" variant="good" eyebrow={r ? `${r.scope === 'company' ? 'Вся компания' : 'Цели вашей зоны'} · ${r.window_days} дней` : undefined}
+        subtitle="Изменения показателей по замерам и истории задач" />
       <ReportLink />
+      {integrations && <Button title="Интеграции · 1С и Moodle" variant="secondary" onPress={() => router.push('/integrations')} />}
       {sales && <SalesLink />}
       {q.isError && (
         <Card>
@@ -77,7 +76,7 @@ function Report({ r }: { r: MetricsReport }) {
       <Hero>
         <View style={{ padding: 18, gap: 14 }}>
           <Text variant="eyebrow" tone="faint">
-            Северная звезда
+            Доля целей с улучшением KPI
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
             <Text style={{ fontSize: 72, lineHeight: 76, fontFamily: font.bold, letterSpacing: -4 }}>{ns.value === null ? '—' : ns.value}</Text>

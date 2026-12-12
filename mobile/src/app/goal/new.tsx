@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
@@ -40,6 +40,7 @@ import { TemplateApply, TemplateList } from '../../ui/templates';
  * Та же проверка, что на сайте и сервере.
  */
 export default function NewGoal() {
+  const { parent } = useLocalSearchParams<{ parent?: string }>();
   const p = usePalette();
   const me = useMe();
   const invalidate = useInvalidateWork();
@@ -60,7 +61,7 @@ export default function NewGoal() {
   const t = parseNumber(f.target);
   const change = b !== null && t !== null && Number.isFinite(b) && Number.isFinite(t) ? plannedChange(b, t) : null;
   const types = GOAL_TYPES.filter((x) => !me.data || canCreateGoal(me.data, x));
-  const canTemplate = !me.data || canCreateGoal(me.data, 'operational');
+  const canTemplate = !parent && (!me.data || canCreateGoal(me.data, 'operational'));
   const [mode, setMode] = useState<'scratch' | 'template'>('template');
   const [tpl, setTpl] = useState<GoalTemplate | null>(null);
 
@@ -71,7 +72,8 @@ export default function NewGoal() {
     setBusy(status);
     setBanner(null);
     try {
-      const goal = await api<GoalCard>('/goals', { body: toPayload(f, status), idempotencyKey: `${key.current}:${status}` });
+      const path = parent ? '/goals/' + encodeURIComponent(parent) + '/children' : '/goals';
+      const goal = await api<GoalCard>(path, { body: toPayload(f, status), idempotencyKey: `${key.current}:${status}` });
       await invalidate();
       router.replace(`/goal/${goal.id}`);
     } catch (x) {
@@ -93,11 +95,11 @@ export default function NewGoal() {
         variant="create"
         icon={Sparkles}
         compact
-        eyebrow="Новая цель"
+        eyebrow={parent ? 'Новая подцель' : 'Новая цель'}
         title="Какой результат нужен?"
         subtitle={canTemplate && mode === 'template' ? 'В шаблоне KPI и план уже готовы — останется выбрать владельца и срок.' : 'Три коротких шага: результат, как измерим, кто отвечает.'}
       />
-      <LiquidSegmented
+      {!parent && <LiquidSegmented
       role="radio"
       label="С чего начать"
       value={canTemplate ? mode : 'scratch'}
@@ -106,7 +108,7 @@ export default function NewGoal() {
         { value: 'scratch' as const, label: 'С нуля' },
         { value: 'template' as const, label: 'Из шаблона', disabled: !canTemplate },
       ]}
-      />
+      />}
     </>
   );
 
@@ -239,8 +241,9 @@ export default function NewGoal() {
         <Input label="Или дата" value={f.dueAt} onChangeText={(v) => set('dueAt', v)} placeholder="ГГГГ-ММ-ДД" error={err('dueAt')} />
       </Card>
 
-      <Button title="Запустить цель" onPress={() => save('active')} loading={busy === 'active'} />
-      <Button title="Сохранить черновик" variant="secondary" onPress={() => save('draft')} loading={busy === 'draft'} />
+      {parent && <Text variant="small" tone="muted">Если родительская цель в работе, подцель с владельцем и сроком запустится сразу. Иначе сохранится черновик.</Text>}
+      {!parent && <Button title="Запустить цель" disabled={!!busy} onPress={() => save('active')} loading={busy === 'active'} />}
+      <Button title={parent ? 'Добавить подцель' : 'Сохранить черновик'} variant={parent ? 'accent' : 'secondary'} disabled={!!busy} onPress={() => save('draft')} loading={busy === 'draft'} />
     </Screen>
   );
 }
