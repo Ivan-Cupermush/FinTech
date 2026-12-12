@@ -49,14 +49,15 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  const audio = typeof Blob !== 'undefined' && init.body instanceof Blob ? init.body : null;
+  if (init.body !== undefined) headers['Content-Type'] = audio?.type || 'application/json';
   if (init.idempotencyKey) headers['Idempotency-Key'] = init.idempotencyKey;
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
       headers,
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      body: audio ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
       signal: init.signal,
     });
   } catch (e) {

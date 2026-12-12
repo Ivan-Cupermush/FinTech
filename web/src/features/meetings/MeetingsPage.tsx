@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { MinutesPanel } from './MinutesPanel';
 import { CalendarDays, Plus } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { meetingInstant, meetingTime, type Meeting, type MeetingInput, type Meetings } from '@offix/core';
@@ -14,6 +15,9 @@ const key = ['meetings'] as const;
 const periods = [{ value: 'upcoming', label: 'Предстоящие' }, { value: 'past', label: 'Прошедшие' }] as const;
 
 function MeetingCard({ meeting }: { meeting: Meeting }) {
+  const me = useMe();
+  const [opened, setOpened] = useState(false);
+  const owner = meeting.participants.find(p => p.id === meeting.organizer_id);
   return (
     <article className="card card-tight stack" style={{ '--gap': '8px' } as React.CSSProperties}>
       <h3>{meeting.title}</h3>
@@ -21,6 +25,13 @@ function MeetingCard({ meeting }: { meeting: Meeting }) {
       {meeting.location && <p className="muted">{meeting.location}</p>}
       {meeting.agenda && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{meeting.agenda}</p>}
       <p className="faint">Участники: {meeting.participants.map((person) => person.display_name).join(', ')}</p>
+      {owner && <p className="muted">Ответственный · {owner.display_name}</p>}
+      {me.data && me.data.id === meeting.organizer_id && me.data.role !== 'observer' && (
+        <div>
+          <Button aria-expanded={opened} onClick={() => setOpened(!opened)}>{opened ? 'Свернуть материалы' : 'Запись и поручения'}</Button>
+          <div hidden={!opened}>{opened && <MinutesPanel meeting={meeting} />}</div>
+        </div>
+      )}
     </article>
   );
 }

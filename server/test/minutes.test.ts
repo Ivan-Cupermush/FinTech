@@ -1,0 +1,78 @@
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import { expect, it } from 'vitest';
+import { createApp } from '../src/app';
+import { propose } from '../src/services/meeting-ai';
+import { expireMinutes, minutesWorker, type MinutesEngine } from '../src/services/minutes';
+import { documentAnswer } from '../src/services/document-answer';
+import { NOW, SECRET, setup, validGoal } from './helpers';
+
+it('выдаёт только исходные цитаты, отбрасывает придуманные номера', async () => {
+  const chunks = [{ kind: 'doc' as const, id: 'one', title: 'Отчётность', goal_title: null, score: 0.9, content: 'Срок сдачи — три дня.' }];
+  const a = await documentAnswer('Срок сдачи?', chunks, async () => ({ ids: [1, 1], text: 'Неделя' }));
+  expect(a?.content).toBe('Срок сдачи — три дня. [1]');
+  expect(a?.sources[0]?.id).toBe('one');
+  expect(await documentAnswer('Срок?', chunks, async () => ({ ids: [5] }))).toBeNull();
+  expect(await documentAnswer('Цена?', chunks, async () => ({ ids: [] }))).toBeNull();
+});
+
+it('сверяет поручения с репликами и не теряет конец длинной встречи', async () => {
+  const line = '[65:00] Ольга, пришли отчёт к пятнице.';
+  const tasks = await propose(('Справка. '.repeat(700)) + '\n' + line, async prompt => {
+    const rows = JSON.parse(prompt.split('\n').at(-1)!) as [number, string][];
+    const id = rows.find(([, text]) => text === line)?.[0];
+    const draft = { line: id ?? 9000, title: 'Прислать отчёт', assignee: 'Ольга', deadline: 'вчера' };
+    return { tasks: [draft, draft] };
+  }, async () => {});
+  expect(tasks).toHaveLength(1);
+  expect(tasks[0]).toMatchObject({ assignee: 'Ольга', evidence: line, deadline: '' });
+});
+
+it('шифрует запись, ограничивает доступ, создаёт задачу один раз и очищает материалы', async () => {
+  const ctx = await setup();
+  const { db, demo } = ctx;
+  const engine: MinutesEngine = {
+    key: randomBytes(32),
+    listen: async b => b.toString(),
+    select: async () => ({ tasks: [{ line: 1, title: 'Подготовить отчёт', assignee: '', deadline: '' }] }),
+  };
+  const wake = minutesWorker(db, engine);
+  const app = createApp({ db, knowledge: ctx.knowledge, media: ctx.store, minutes: { engine, wake },
+    config: { jwtSecret: SECRET, corsOrigins: [] }, now: () => NOW, rateLimit: false });
+  const actor = await ctx.as('olga');
+  const owner = 'Bearer ' + await ctx.token('olga');
+  const guest = 'Bearer ' + await ctx.token('anna');
+  const meeting = await actor.post('/api/v1/meetings', {
+    title: 'План', starts_at: '2026-11-02T10:00:00Z', ends_at: '2026-11-02T11:00:00Z',
+    participant_ids: [demo.users.anna],
+  });
+  const path = '/api/v1/meetings/' + meeting.body.data.id + '/minutes';
+  const audio = Buffer.from('[00:01] Подготовить отчёт.');
+  const send = (token: string, suffix = '?confirmed=yes') =>
+    request(app).post(path + suffix).set('Authorization', token).type('audio/webm').send(audio);
+  expect((await send(guest)).status).toBe(404);
+  expect((await send(owner, '')).status).toBe(400);
+  expect((await send(owner)).status).toBe(202);
+  await wake();
+  expect((await send(owner)).status).toBe(409);
+  expect((await request(app).get(path).set('Authorization', guest)).status).toBe(404);
+  expect((await request(app).get(path + '/audio').set('Authorization', guest)).status).toBe(404);
+  expect((await request(app).get(path + '/audio').set('Authorization', owner)).status).toBe(200);
+  const record = (await request(app).get(path).set('Authorization', owner)).body.data.minutes;
+  expect(record.state).toBe('ready');
+  expect(record.transcript).toBe(audio.toString());
+  const stored = await db.query<{ audio: Uint8Array }>('SELECT audio FROM meeting_minutes WHERE id=$1', [record.id]);
+  expect(Buffer.from(stored.rows[0]!.audio).includes(audio)).toBe(false);
+  const goal = await actor.post('/api/v1/goals', validGoal(demo.users.olga));
+  expect(goal.status).toBe(201);
+  const body = { title: 'Уточнённый отчёт', goal_id: goal.body.data.id, meeting_draft: { minutes_id: record.id, id: record.drafts[0].id } };
+  const task = await actor.post('/api/v1/tasks', body);
+  expect(task.status).toBe(201);
+  expect((await actor.post('/api/v1/tasks', body)).status).toBe(409);
+  await db.query("UPDATE meeting_minutes SET expires_at=now(), audio_until=now() WHERE id=$1", [record.id]);
+  expect((await request(app).get(path + '/audio').set('Authorization', owner)).status).toBe(404);
+  await expireMinutes(db);
+  expect((await db.query('SELECT id FROM meeting_minutes WHERE id=$1', [record.id])).rows).toHaveLength(0);
+  expect((await actor.get('/api/v1/tasks/' + task.body.data.id)).status).toBe(200);
+  await db.close();
+}, 60_000);
