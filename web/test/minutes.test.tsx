@@ -60,7 +60,7 @@ it('открывает запись рядом с поручением и пер
       id: 'record', state: 'ready', has_audio: true, expires_at: '2026-12-19T13:00:00Z', transcript: 'Закрытый текст',
       drafts: [{ id: 'a', title: 'Отчёт', evidence: '[05:12] Первая реплика' }, { id: 'b', title: 'План', evidence: '[65:20] Вторая реплика' }],
     } },
-    'GET /meetings/m/minutes/audio': () => new Response(new Blob(['test audio'], { type: 'audio/webm' })),
+    'GET /meetings/m/minutes/audio': () => new Response('test audio', { headers: { 'Content-Type': 'audio/webm' } }),
     'GET /goals': [], 'GET /users': [],
   });
   mount();
