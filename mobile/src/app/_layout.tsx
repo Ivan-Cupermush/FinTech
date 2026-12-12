@@ -58,6 +58,7 @@ export default function RootLayout() {
               <Stack.Screen name="pulse" options={{ title: 'Пульс' }} />
               <Stack.Screen name="report" options={{ title: 'Отчёт' }} />
               <Stack.Screen name="sales/index" options={{ title: 'Продажи' }} />
+              <Stack.Screen name="sales/sources" options={{ title: 'Файлы KPI и связи с 1С' }} />
               <Stack.Screen name="sales/person/[id]" options={{ title: 'Сотрудник' }} />
               <Stack.Screen name="sales/entry" options={{ title: 'Записать продажу', presentation: 'modal' }} />
               <Stack.Screen name="sales/fact/[id]" options={{ title: 'Отметить факт', presentation: 'modal' }} />

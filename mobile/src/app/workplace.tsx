@@ -37,6 +37,7 @@ export default function Workplace() {
           key={attempt}
           source={{ uri: LEGACY_ORIGIN + '/' }}
           incognito
+          domStorageEnabled={false}
           cacheEnabled={false}
           sharedCookiesEnabled={false}
           thirdPartyCookiesEnabled={false}

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { observationDay, planImport, UNITS, type ParsedTable, type GoalCard } from '@offix/core';
 import { MAX_TABLE_SIZE, readTable } from '../lib/metric-table';
+import { discardPickerCopy } from '../lib/files';
 import { useInvalidateWork, useRoadmap } from '../lib/queries';
 import { retryKey } from '../lib/retry-key';
 import { api } from '../lib/session';
@@ -29,9 +30,7 @@ async function readFile(asset: DocumentPicker.DocumentPickerAsset) {
     if (file.size > MAX_TABLE_SIZE) throw new Error('Выберите файл до 512 КБ');
     return await file.text();
   } finally {
-    if (Platform.OS !== 'web' && file instanceof File && file.uri.startsWith(Paths.cache.uri + 'DocumentPicker/')) {
-      try { file.delete(); } catch { /* Временной копией управляет кэш ОС. */ }
-    }
+    discardPickerCopy(asset.uri);
   }
 }
 
