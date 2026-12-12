@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
@@ -46,7 +46,7 @@ export default function NewGoal() {
   const invalidate = useInvalidateWork();
   const today = todayIso();
   const [f, setF] = useState<GoalFormState>(emptyForm);
-  const [tried, setTried] = useState(false);
+  const [tried, setTried] = useState<'draft' | 'active' | null>(null);
   const [server, setServer] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState<'draft' | 'active' | null>(null);
@@ -56,7 +56,7 @@ export default function NewGoal() {
   const set = <K extends keyof GoalFormState>(k: K, v: GoalFormState[K]) => setF((x) => ({ ...x, [k]: v }));
   const draftErrors = useMemo(() => formErrors(f, 'draft', today), [f, today]);
   const activeErrors = useMemo(() => formErrors(f, 'active', today), [f, today]);
-  const err = (k: string) => (tried ? server[k] ?? activeErrors[k] ?? draftErrors[k] : server[k]) ?? null;
+  const err = (k: string) => server[k] ?? (tried === 'active' ? activeErrors[k] : tried === 'draft' ? draftErrors[k] : null) ?? null;
   const b = parseNumber(f.baseline);
   const t = parseNumber(f.target);
   const change = b !== null && t !== null && Number.isFinite(b) && Number.isFinite(t) ? plannedChange(b, t) : null;
@@ -67,7 +67,8 @@ export default function NewGoal() {
 
   const save = async (status: 'draft' | 'active') => {
     const e = status === 'active' ? activeErrors : draftErrors;
-    setTried(true);
+    setTried(status);
+    setServer({});
     if (Object.keys(e).length) return setBanner(status === 'active' ? 'Чтобы запустить цель, заполните отмеченные поля — или сохраните черновик' : 'Проверьте отмеченные поля');
     setBusy(status);
     setBanner(null);
@@ -91,6 +92,7 @@ export default function NewGoal() {
 
   const start = (
     <>
+      {parent && <Stack.Screen options={{ title: 'Новая подцель' }} />}
       <PageHero
         variant="create"
         icon={Sparkles}
@@ -243,6 +245,7 @@ export default function NewGoal() {
 
       {parent && <Text variant="small" tone="muted">Если родительская цель в работе, подцель с владельцем и сроком запустится сразу. Иначе сохранится черновик.</Text>}
       {!parent && <Button title="Запустить цель" disabled={!!busy} onPress={() => save('active')} loading={busy === 'active'} />}
+      {banner && <Text variant="small" tone="bad">{banner}</Text>}
       <Button title={parent ? 'Добавить подцель' : 'Сохранить черновик'} variant={parent ? 'accent' : 'secondary'} disabled={!!busy} onPress={() => save('draft')} loading={busy === 'draft'} />
     </Screen>
   );

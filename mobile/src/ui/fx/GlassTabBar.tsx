@@ -130,7 +130,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
       <Modal transparent visible={menu} animationType={reduce ? 'none' : 'fade'} onRequestClose={() => setMenu(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(5,9,24,0.5)' }}>
           <Pressable style={{ flex: 1 }} onPress={() => setMenu(false)} accessibilityLabel="Закрыть" />
-          <ScrollView style={{ maxHeight: '85%', backgroundColor: p.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30 }}
+          <ScrollView style={{ flexGrow: 0, maxHeight: '85%', backgroundColor: p.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30 }}
             contentContainerStyle={{ padding: 18, paddingBottom: 16 + insets.bottom, gap: 12 }}>
             <Text variant="h2">Все разделы</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{routes.map((_, i) => item(i, 0, true))}</View>

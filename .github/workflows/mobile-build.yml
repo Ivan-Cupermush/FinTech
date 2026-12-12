@@ -92,3 +92,7 @@ jobs:
           path: mobile/dist/
           if-no-files-found: error
           retention-days: 14
+      - name: Launch signed APK on an Android 35 emulator
+        if: matrix.platform == 'android'
+        timeout-minutes: 10
+        run: bash scripts/check-preview.sh
