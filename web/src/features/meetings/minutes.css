@@ -1,0 +1,23 @@
+.minutes {
+  --gap: 14px;
+  max-width: 760px;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding-block: 18px 4px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.minutes :is(audio, input, select) { max-width: 100%; min-width: 0; }
+.minutes audio { width: 100%; }
+.minutes summary, .minutes-check { cursor: pointer; }
+.minutes pre { white-space: pre-wrap; font: inherit; max-height: 340px; overflow: auto; margin-block: 12px; }
+.minutes-row, .minutes-check { display: flex; align-items: center; gap: 10px; }
+.minutes-check { align-items: baseline; }
+.minutes-row { flex-wrap: wrap; }
+.minutes-row .input { flex: 1 1 190px; }
+.minutes-draft {
+  --gap: 10px;
+  padding: clamp(12px, 2vw, 18px);
+  border-radius: 16px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.minutes blockquote { margin: 0; padding-inline-start: 12px; border-inline-start: 2px solid currentColor; }

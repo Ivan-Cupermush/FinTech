@@ -1,3 +1,4 @@
+import { expireMinutes, localEngine, minutesWorker } from './services/minutes';
 import { createServer } from 'node:http';
 import { createApp } from './app';
 import { loadConfig, loadDotEnv } from './config';
@@ -48,7 +49,12 @@ if (config.sandbox) {
 }
 // В песочнице интеграции ходят только в поддельные 1С и Moodle: наружу сервер не обращается.
 const integrationFetch = config.sandbox ? fakeSystemsFetch() : fetchIntegration;
-const app = createApp({ db, config, realtime, messagePush: pushSender, media, knowledge, integrationFetch });
+const engine = config.sandbox ? undefined : localEngine(knowledge.provider);
+const wake = engine && minutesWorker(db, engine);
+const maintainMinutes = () => void expireMinutes(db).then(() => wake?.()).catch(() => console.error('minutes: maintenance failed'));
+maintainMinutes();
+setInterval(maintainMinutes, 60_000).unref();
+const app = createApp({ db, config, minutes: { engine, wake }, realtime, messagePush: pushSender, media, knowledge, integrationFetch });
 // Документы, что не успели прочитать до перезапуска, и пересчёт векторов после смены модели.
 startKnowledgeLoop(knowledge, { onError: (e) => console.error('knowledge:', e) });
 if (pushSender) startPushLoop(db, pushSender, { onError: (e) => console.error('push:', e) });

@@ -1,3 +1,4 @@
+import { documentAnswer } from './document-answer';
 import { promises as fs } from 'node:fs';
 import {
   BUILTIN_MODEL,
@@ -118,6 +119,7 @@ export async function visibleGoalIds(q: Queryable, actor: AuthedActor): Promise<
 
 export function createKnowledgeService(db: Db, store: MediaStore, opts: KnowledgeOptions = {}): KnowledgeService {
   const provider = opts.provider ?? builtinProvider();
+  const documentsOnly = !!provider.structured || process.env.KNOWLEDGE_DOCUMENTS_ONLY === '1';
   const builtin = builtinProvider();
   const now = opts.now ?? (() => new Date());
   const onError = opts.onError ?? ((e: unknown) => console.error('knowledge:', e));
@@ -221,6 +223,7 @@ export function createKnowledgeService(db: Db, store: MediaStore, opts: Knowledg
   };
 
   async function syncNotes(companyId: string, limit = 50): Promise<number> {
+    if (documentsOnly) return 0;
     const model = aiDown() ? builtin.embedModel : provider.embedModel;
     const { rows } = await db.query<{ id: string; title: string; body: string }>(
       `SELECT n.id, n.title, n.body FROM notes n
@@ -248,7 +251,7 @@ export function createKnowledgeService(db: Db, store: MediaStore, opts: Knowledg
          FROM knowledge_chunks c
          LEFT JOIN notes n ON n.id = c.note_id
          LEFT JOIN knowledge_docs d ON d.id = c.doc_id
-        WHERE c.model <> $1 AND ($2::uuid IS NULL OR c.company_id = $2::uuid)
+        WHERE c.model <> $1 ${documentsOnly ? 'AND c.doc_id IS NOT NULL' : ''} AND ($2::uuid IS NULL OR c.company_id = $2::uuid)
         ORDER BY c.created_at LIMIT $3`,
       [provider.embedModel, companyId, limit],
     );
@@ -306,7 +309,7 @@ export function createKnowledgeService(db: Db, store: MediaStore, opts: Knowledg
   async function retrieve(actor: AuthedActor, question: string): Promise<{ chunks: RetrievedChunk[]; degraded: boolean }> {
     const goalIds = await visibleGoalIds(db, actor);
     const { vector, model, degraded } = await embedQuestion(question);
-    const access = `c.company_id = $1
+    const access = `c.company_id = $1 ${documentsOnly ? 'AND c.doc_id IS NOT NULL' : ''}
         AND (c.note_id IS NOT NULL OR d.status = 'ready')
         AND (COALESCE(n.goal_id, d.goal_id) IS NULL OR COALESCE(n.goal_id, d.goal_id) = ANY($2::uuid[]))`;
     const from = `FROM knowledge_chunks c
@@ -315,7 +318,7 @@ export function createKnowledgeService(db: Db, store: MediaStore, opts: Knowledg
         LEFT JOIN goals g ON g.id = COALESCE(n.goal_id, d.goal_id)`;
     const cols = `c.note_id, c.doc_id, COALESCE(n.title, d.title) AS title, g.title AS goal_title, c.content`;
     let scored: { row: CandidateRow; score: number }[];
-    if ((await vectorBackend()) === 'pgvector') {
+    if (!degraded && (await vectorBackend()) === 'pgvector') {
       // Близость считает база (pgvector), берём сорок ближайших.
       const { rows } = await db.query<CandidateRow & { score: number }>(
         `SELECT ${cols}, NULL AS embedding, c.model, 1 - (c.embedding::vector <=> $3::real[]::vector) AS score
@@ -346,7 +349,7 @@ export function createKnowledgeService(db: Db, store: MediaStore, opts: Knowledg
   }
 
   async function answer(actor: AuthedActor, question: string, context?: string | null): Promise<Answer> {
-    await syncNotes(actor.company_id).catch(onError);
+    if (!documentsOnly) await syncNotes(actor.company_id).catch(onError);
     await reembedStale(actor.company_id).catch(onError);
     // Короткий уточняющий вопрос («а для отдела продаж?») ищем вместе с прошлым.
     const query = context && knowledgeTokens(question).length < 3 ? `${context} ${question}` : question;
@@ -355,6 +358,23 @@ export function createKnowledgeService(db: Db, store: MediaStore, opts: Knowledg
     if (!picked.length) return { content: NO_ANSWER_TEXT, sources: [], mode: 'empty', notice: degraded ? AI_DOWN_NOTICE : null };
     const { sources, numberOf } = sourcesOf(picked, query);
     let notice: string | null = degraded ? AI_DOWN_NOTICE : null;
+    if (documentsOnly) {
+      if (provider.structured && !aiDown()) {
+        try {
+          const answer = await documentAnswer(query, picked, provider.structured);
+          return answer ? { ...answer, mode: 'ai', notice: null }
+            : { content: NO_ANSWER_TEXT, sources: [], mode: 'empty', notice: null };
+        } catch (e) {
+          if (!(e instanceof AiUnavailableError)) throw e;
+          markDown();
+          notice = AI_DOWN_NOTICE;
+        }
+      }
+      const relevant = picked.filter(c => keywordOverlap(query, c.content) >= 0.5);
+      if (!relevant.length) return { content: NO_ANSWER_TEXT, sources: [], mode: 'empty', notice };
+      const refs = sourcesOf(relevant, query);
+      return { content: extractiveAnswer(query, relevant, refs.numberOf), sources: refs.sources, mode: 'extract', notice };
+    }
     if (provider.generate && !aiDown()) {
       try {
         const company = (await db.query<{ name: string }>(`SELECT name FROM companies WHERE id = $1`, [actor.company_id])).rows[0]?.name;
