@@ -15,6 +15,8 @@ export interface AiProvider {
   embed(texts: string[]): Promise<number[][]>;
   /** Нет — провайдер не пишет текст сам. */
   generate?(prompt: string): Promise<string>;
+  /** Структурированный выбор цитат и поручений. Ответ всё равно проверяет сервер. */
+  structured?(prompt: string, schema: object): Promise<unknown>;
   /** Отвечает ли нейросеть прямо сейчас. */
   health(): Promise<boolean>;
 }
@@ -92,6 +94,14 @@ export function ollamaProvider(o: OllamaOptions): AiProvider {
       const out = await call<{ response?: unknown }>('/api/generate', { model: o.chatModel, prompt, stream: false, options: { temperature: 0.2 } }, timeout);
       if (typeof out.response !== 'string' || !out.response.trim()) throw new AiUnavailableError('Нейросеть вернула пустой ответ');
       return out.response.trim();
+    },
+    async structured(prompt, schema) {
+      const out = await call<{ response?: unknown; done_reason?: string }>('/api/generate', {
+        model: o.chatModel, prompt, format: schema, stream: false, think: false,
+        options: { temperature: 0, num_ctx: 8192, num_predict: 1800 },
+      }, timeout);
+      if (typeof out.response !== 'string' || out.done_reason === 'length') throw new AiUnavailableError();
+      try { return JSON.parse(out.response); } catch { throw new AiUnavailableError(); }
     },
     async health() {
       try {

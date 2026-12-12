@@ -1,3 +1,4 @@
+import type { Draft } from '../services/meeting-ai';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
@@ -160,7 +161,9 @@ export function tasksRouter(db: Db, now: () => Date, media: MediaCtx, rt: Realti
   r.post('/', async (req, res) => {
     const actor = actorOf(req);
     if (actor.role === 'observer') throw forbidden('Наблюдатель не может создавать задачи');
-    const body = parseBody(createSchema, req.body);
+    const { meeting_draft, ...body } = parseBody(createSchema.extend({
+      meeting_draft: z.object({ minutes_id: z.string().refine(isUuid), id: z.string().refine(isUuid) }).optional(),
+    }), req.body);
     const errors: Record<string, string> = {};
     validateTaskFields(body, errors);
     if (body.start_at && body.due_at && isValidIsoDate(body.start_at) && isValidIsoDate(body.due_at) && body.start_at > body.due_at) {
@@ -189,6 +192,19 @@ export function tasksRouter(db: Db, now: () => Date, media: MediaCtx, rt: Realti
         const { goal } = await getVisibleGoal(q, actor, body.goal_id, org);
         if (!canEditGoal(actor, await effectiveAccess(q, actor.company_id, goal), 'metrics', org)) throw forbidden('Недостаточно прав, чтобы добавлять задачи в эту цель');
       }
+      let drafts: Draft[] = [];
+      if (meeting_draft) {
+        if (!body.goal_id || kind !== 'task') throw invalid(MSG, { goal_id: 'Выберите цель для поручения' });
+        const { rows: [record] } = await q.query<{ drafts: Draft[] }>(
+          `SELECT mm.drafts FROM meeting_minutes mm JOIN meetings m ON m.id=mm.meeting_id
+           WHERE mm.id=$1 AND mm.company_id=$2 AND mm.owner_id=$3 AND m.organizer_id=$3
+             AND mm.state='ready' AND mm.expires_at>now() FOR UPDATE OF mm`,
+          [meeting_draft.minutes_id, actor.company_id, actor.id]);
+        drafts = record?.drafts ?? [];
+        const draft = drafts.find(d => d.id === meeting_draft.id);
+        if (!draft) throw notFound();
+        if (draft.task_id) throw conflict('Поручение уже добавлено в цель');
+      }
       const { rows } = await q.query<{ id: string }>(
         `INSERT INTO tasks (company_id, title, description, assignee_id, team_unit_id, unit_id, start_at, due_at, definition_of_done, created_by, kind)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
@@ -207,6 +223,10 @@ export function tasksRouter(db: Db, now: () => Date, media: MediaCtx, rt: Realti
         ],
       );
       const id = rows[0]!.id;
+      if (meeting_draft) {
+        drafts.find(d => d.id === meeting_draft.id)!.task_id = id;
+        await q.query('UPDATE meeting_minutes SET drafts=$2::jsonb WHERE id=$1', [meeting_draft.minutes_id, JSON.stringify(drafts)]);
+      }
       for (const cp of body.checkpoints ?? []) {
         await q.query(`INSERT INTO task_checkpoints (task_id, title, due_at, created_by) VALUES ($1, $2, $3, $4)`, [id, cp.title.trim(), cp.due_at, actor.id]);
       }
