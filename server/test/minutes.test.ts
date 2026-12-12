@@ -101,3 +101,30 @@ it('в профиле CPU задаёт четыре потока и не выг�
   await local.generate!('вопрос');
   expect(calls).toEqual(['/api/embed', '/api/generate', '/api/generate']);
 });
+
+it('повторно разбирает только сбойный фрагмент, сверяя номера для каждой половины', async () => {
+  const partIds: number[][] = [];
+  let checks = 0;
+  const drafts = await propose('Первая строка\nВторая строка\nТретья строка\nЧетвёртая строка', async prompt => {
+    const ids = (JSON.parse(prompt.split('\n').at(-1)!) as [number, string][]).map(([id]) => id);
+    partIds.push(ids);
+    if (ids.length > 2) return { tasks: null };
+    const task = { title: 'Пункт ' + ids[0], line: ids[0], assignee: '', deadline: '' };
+    return { tasks: [task, { ...task, title: 'Из другой части', line: ids[0] === 1 ? 3 : 1 }] };
+  }, async () => { checks++; });
+  expect(partIds).toEqual([[1, 2, 3, 4], [1, 2], [3, 4]]);
+  expect(checks).toBe(3);
+  expect(drafts.map(draft => draft.evidence)).toEqual(['Первая строка', 'Третья строка']);
+});
+
+it('ограничивает повторы и учитывает отмену перед повторным разбором', async () => {
+  let calls = 0;
+  const fail = async () => { calls++; return {}; };
+  await expect(propose('Раз\nДва', fail, async () => {})).rejects.toThrow();
+  expect(calls).toBe(2);
+  calls = 0;
+  await expect(propose('Раз\nДва', fail, async () => {
+    if (calls) throw new Error('Cancelled');
+  })).rejects.toThrow('Cancelled');
+  expect(calls).toBe(1);
+});

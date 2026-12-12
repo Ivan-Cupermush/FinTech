@@ -1,14 +1,14 @@
 """One local, bounded transcription. Input is a stream, never a path from the browser."""
 import io
-import sys
 import os
-
-import av
-import numpy as np
-from faster_whisper import WhisperModel
+import sys
+from typing import BinaryIO
 
 
 def decode(raw):
+    import av
+    import numpy as np
+
     if raw.startswith(b"\x1aE\xdf\xa3"):
         fmt = "matroska"
     elif raw[4:8] == b"ftyp":
@@ -39,7 +39,9 @@ def decode(raw):
         return np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
 
 
-def main():
+def main(output: BinaryIO):
+    from faster_whisper import WhisperModel
+
     directory = sys.argv[1]
     if not os.path.isdir(directory):
         raise ValueError("local model directory required")
@@ -49,7 +51,7 @@ def main():
     audio = decode(raw)
     del raw
     if sys.argv[3:] == ["--measure"]:
-        sys.stdout.buffer.write(f"duration={len(audio) / 16000}\n".encode("ascii"))
+        output.write(f"duration={len(audio) / 16000}\n".encode("ascii"))
     device = sys.argv[2]
     precision = "int8_float16" if device == "cuda" else "int8"
     model = WhisperModel(directory, device=device, compute_type=precision,
@@ -60,8 +62,12 @@ def main():
         if s.text.strip():
             minute, second = divmod(int(s.start), 60)
             line = f"[{minute:02d}:{second:02d}] {s.text.strip()}\n"
-            sys.stdout.buffer.write(line.encode("utf-8"))
+            output.write(line.encode("utf-8"))
 
 
 if __name__ == "__main__":
-    main()
+    # Native libraries can print diagnostics directly to stdout.
+    # Retain the original descriptor for the transcript only.
+    with os.fdopen(os.dup(sys.stdout.fileno()), "wb") as output:
+        os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+        main(output)

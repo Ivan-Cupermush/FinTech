@@ -110,6 +110,7 @@ def benchmark(args):
             raise RuntimeError('Контрольная сумма Whisper не совпала. Проверьте ревизию модели.')
     env = dict(os.environ, OLLAMA_HOST=HOST, OLLAMA_URL=URL, OLLAMA_NO_CLOUD='1',
                OLLAMA_NUM_PARALLEL='1', OLLAMA_MAX_LOADED_MODELS='1', OLLAMA_NOPRUNE='1',
+               LLAMA_ARG_CACHE_RAM='0',
                OLLAMA_DEBUG='0', OLLAMA_DEBUG_LOG_REQUESTS='0', NODE_USE_ENV_PROXY='0',
                OLLAMA_CHAT_MODEL=MODELS[0], OLLAMA_EMBED_MODEL='bge-m3', OLLAMA_TIMEOUT_MS='240000',
                MEETING_PYTHON=sys.executable, MEETING_MODEL=str(home / 'model'),

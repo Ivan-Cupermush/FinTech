@@ -1,6 +1,7 @@
 /** Offline acceptance test. No DB, API, credentials, or transcript in the report. */
 import { readFileSync, statSync } from 'node:fs';
-import { aiProviderFromEnv } from './services/ai';
+import { ZodError } from 'zod';
+import { AiUnavailableError, aiProviderFromEnv } from './services/ai';
 import { transcribe, propose } from './services/meeting-ai';
 import { documentAnswer } from './services/document-answer';
 
@@ -46,7 +47,11 @@ async function run() {
     vector_size: vectors[0]!.length, exact_quote: quoteOk, refused_unknown: unrelated === null,
   }));
 }
-run().catch(() => {
-  console.error('Ошибка на этапе «' + phase + '». Проверьте конфигурацию, модели и формат записи.');
+run().catch((err: unknown) => {
+  // Не выводим произвольные сообщения об ошибках, они могут содержать текст встречи.
+  const reason = err instanceof AiUnavailableError ? err.message
+    : err instanceof ZodError ? 'Формат поручений не прошёл проверку.'
+    : 'Проверьте конфигурацию, модели и формат записи.';
+  console.error('Ошибка на этапе «' + phase + '». ' + reason);
   process.exitCode = 1;
 });
