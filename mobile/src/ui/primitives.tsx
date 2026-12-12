@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { initials } from '@offix/core';
 import { useAvatarUri } from '../lib/avatars';
 import { font, radius, toneColors, usePalette, type Tone } from '../lib/theme';
-import { AmbientGlow } from './fx/AmbientGlow';
+import { AmbientGlow, LivingLight } from './fx/AmbientGlow';
 import { useTabBarSpace } from './fx/TabBarSpace';
 
 /** Поле внутри стеклянной плашки: рамку фокуса рисует плашка, браузерная не нужна. */
@@ -43,12 +43,14 @@ export function Screen({ children, refreshing, onRefresh, scroll = true, glow = 
   if (!scroll)
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: p.bg, overflow: 'hidden' }} edges={['top']}>
+        {showGlow && tabSpace > 0 && <LivingLight />}
         {headerH > 0 && <AmbientGlow offset={headerH} />}
         {children}
       </SafeAreaView>
     );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }} edges={['top']}>
+      {showGlow && tabSpace > 0 && <LivingLight />}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: Math.max(40, tabSpace), gap: 16 }} scrollIndicatorInsets={{ bottom: tabSpace }} refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={p.ink3} /> : undefined}>
         {showGlow && <AmbientGlow offset={headerH} />}
         {children}
@@ -88,7 +90,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon}
-      <Text style={{ color: fg, fontFamily: font.semibold, fontSize: 15 }}>{title}</Text>
+      <Text style={{ color: fg, fontFamily: font.semibold, fontSize: 15, flexShrink: 1, textAlign: 'center' }}>{title}</Text>
     </Pressable>
   );
 }

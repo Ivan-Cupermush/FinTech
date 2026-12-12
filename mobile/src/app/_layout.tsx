@@ -46,14 +46,19 @@ export default function RootLayout() {
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="login" options={{ headerShown: false }} />
+              <Stack.Screen name="workplace" options={{ title: 'mesNation · offixcrm.ru' }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="goal/[id]" options={{ title: 'Цель' }} />
               <Stack.Screen name="goal/new" options={{ title: 'Новая цель', presentation: 'modal' }} />
               <Stack.Screen name="task/[id]" options={{ title: 'Задача', presentation: 'modal' }} />
+              <Stack.Screen name="plan-task" options={{ title: 'Новая задача', presentation: 'modal' }} />
+              <Stack.Screen name="import-metric" options={{ title: 'Импорт из таблицы', presentation: 'modal' }} />
+              <Stack.Screen name="integrations" options={{ title: 'Интеграции' }} />
               <Stack.Screen name="request" options={{ title: 'Новая просьба', presentation: 'modal' }} />
               <Stack.Screen name="pulse" options={{ title: 'Пульс' }} />
               <Stack.Screen name="report" options={{ title: 'Отчёт' }} />
               <Stack.Screen name="sales/index" options={{ title: 'Продажи' }} />
+              <Stack.Screen name="sales/sources" options={{ title: 'Файлы KPI и связи с 1С' }} />
               <Stack.Screen name="sales/person/[id]" options={{ title: 'Сотрудник' }} />
               <Stack.Screen name="sales/entry" options={{ title: 'Записать продажу', presentation: 'modal' }} />
               <Stack.Screen name="sales/fact/[id]" options={{ title: 'Отметить факт', presentation: 'modal' }} />

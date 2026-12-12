@@ -8,6 +8,9 @@ import { font } from '../../lib/theme';
 import { Text } from '../primitives';
 import { Glass } from './Glass';
 import { Hero } from './Hero';
+import { OrbitIcon } from './OrbitIcon';
+
+const artwork: Record<string, string> = { 'Задачи': 'tasks', 'Совещания': 'meetings', 'Чаты': 'chats', 'База знаний': 'library', 'Мои заметки': 'journal', 'Отчёт': 'summary', 'KPI': 'effect' };
 
 /** Стеклянные плитки с цифрами в шапке — те же, что на Пульсе. */
 export function HeroStats({ stats }: { stats: HeroStat[] }) {
@@ -85,12 +88,12 @@ export function PageHero({
             </Text>
             {typeof subtitle === 'string' ? <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{subtitle}</Text> : subtitle}
           </View>
-          {right ??
+          {right ?? (artwork[title] && !compact ? <OrbitIcon name={artwork[title]} size={62} /> :
             (Icon && (
               <Glass radius={20} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon size={22} color="#fff" strokeWidth={1.8} />
               </Glass>
-            ))}
+            )))}
         </View>
         {showStats && <HeroStats stats={stats!} />}
         {children}

@@ -17,6 +17,7 @@ import { heroVariantForTone } from '../../lib/fx';
 import { CapillaryMap } from '../../ui/fx/CapillaryMap';
 import { Odometer } from '../../ui/fx/Odometer';
 import { useModuleOn } from '../../ui/modules';
+import { AddMetric } from '../../ui/AddMetric';
 
 export default function GoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -162,12 +163,24 @@ export default function GoalScreen() {
                   </View>
                 </>
               ) : (
-                <Empty title="KPI не задан" text="Без показателя цель нельзя запустить. Добавьте его на сайте или в мастере." />
+                <Empty title="KPI не задан" text="Добавьте показатель, чтобы отслеживать результат." />
               )}
             </View>
           </Glass>
         </View>
       </Hero>
+      {g.permissions.edit && !m && <AddMetric goalId={g.id} />}
+      {(g.permissions.edit || (g.permissions.record && g.status !== 'draft' && m)) && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {g.permissions.edit && <>
+            <Button title="+ Задача" variant="accent" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/plan-task', params: { goalId: g.id } })} />
+            <Button title="+ Подцель" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/goal/new', params: { parent: g.id } })} />
+          </>}
+          {g.permissions.record && g.status !== 'draft' && m && (
+            <Button title="Импорт из таблицы" variant="secondary" style={{ width: '100%' }} onPress={() => router.push({ pathname: '/import-metric', params: { goalId: g.id } })} />
+          )}
+        </View>
+      )}
 
       {!noMapTasks && (
         <>

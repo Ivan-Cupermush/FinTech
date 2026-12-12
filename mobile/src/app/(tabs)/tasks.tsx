@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { archiveNote, isOverdue, monthOf, noteDayLabel, plural, taskCalendar, taskMonthGrid, tasksForDay, todayIso, type Task } from '@offix/core';
 import { TASK_SCOPES, TASK_SCOPE_EMPTY, taskSections, tasksStats, type TaskScope } from '../../lib/logic';
-import { useDashboard, useTasks } from '../../lib/queries';
+import { useDashboard, useMe, useTasks } from '../../lib/queries';
 import { useModuleOn } from '../../ui/modules';
 import { font, usePalette } from '../../lib/theme';
 import { TaskRow } from '../../ui/domain';
@@ -14,11 +14,14 @@ import { PageHero } from '../../ui/fx/PageHero';
 import { MonthCalendar } from '../../ui/my-notes';
 import { Button, Card, Empty, Screen, Text } from '../../ui/primitives';
 
+const shortcut = { flexGrow: 1, flexBasis: '45%', paddingHorizontal: 8, minHeight: 44 } as const;
+
 /** Задачи: мои, все, мои просьбы, наблюдаю и архив; список по срочности или календарь сроков. */
 export default function Tasks() {
   const p = usePalette();
   const unread = useDashboard().data?.unread_notifications ?? 0;
   const notes = useModuleOn('my_notes');
+  const me = useMe().data;
   const [scope, setScope] = useState<TaskScope>('mine');
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const today = todayIso();
@@ -58,9 +61,10 @@ export default function Tasks() {
         }
       />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button title="Пульс" variant="secondary" onPress={() => router.push('/pulse')} />
-        {notes && <Button title="Мои заметки" variant="secondary" onPress={() => router.push('/my-notes')} />}
-        <Button title={unread ? `Входящие · ${unread > 99 ? '99+' : unread}` : 'Входящие'} variant="secondary" icon={<Bell size={16} color={p.ink} />} onPress={() => router.push('/inbox')} />
+        {me && me.role !== 'observer' && <Button style={shortcut} title="+ Задача" variant="accent" onPress={() => router.push('/plan-task')} />}
+        <Button style={shortcut} title={unread ? `Входящие · ${unread > 99 ? '99+' : unread}` : 'Входящие'} variant="secondary" icon={<Bell size={16} color={p.ink} />} onPress={() => router.push('/inbox')} />
+        <Button style={shortcut} title="Пульс" variant="secondary" onPress={() => router.push('/pulse')} />
+        {notes && <Button style={shortcut} title="Мои заметки" variant="secondary" onPress={() => router.push('/my-notes')} />}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }} style={{ marginHorizontal: -2 }} accessibilityRole="tablist">
         {TASK_SCOPES.map((s) => {

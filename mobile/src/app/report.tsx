@@ -20,12 +20,14 @@ import {
 import { useReport } from '../lib/queries';
 import { font, radius, usePalette } from '../lib/theme';
 import { LiquidSegmented } from '../ui/fx/LiquidSegmented';
+import { PageHero } from '../ui/fx/PageHero';
+import { ReportFiles, Schedule } from '../ui/ReportActions';
 import { Button, Card, Empty, Pill, Screen, SectionTitle, Text } from '../ui/primitives';
 
 /**
  * Отчёт для руководства на телефоне: главное, решения и цели в одну колонку.
  * «Поделиться» отправляет тот же текст, что сайт копирует в буфер, — в
- * мессенджер или почту. PDF и Excel — на сайте.
+ * мессенджер или почту. PDF и CSV формируются на устройстве.
  */
 export default function ReportScreen() {
   const [period, setPeriod] = useState<ReportPeriod>(30);
@@ -33,6 +35,7 @@ export default function ReportScreen() {
   const r = q.data;
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+      <PageHero title="Отчёт" variant="discussion" subtitle={r?.company} />
       <PeriodPicker value={period} onChange={setPeriod} />
       {q.isError && (
         <Card>
@@ -40,6 +43,7 @@ export default function ReportScreen() {
         </Card>
       )}
       {r && <Body r={r} />}
+      {r && <Schedule />}
     </Screen>
   );
 }
@@ -59,9 +63,7 @@ function Body({ r }: { r: Report }) {
           {r.scope === 'company' ? 'Вся организация' : 'Цели вашей зоны'}
         </Text>
         <Text variant="h2">{reportPeriodText(r)}</Text>
-        <Text variant="small" tone="faint">
-          {r.company}
-        </Text>
+        <ReportFiles report={r} />
       </View>
 
       {h.goals === 0 ? (

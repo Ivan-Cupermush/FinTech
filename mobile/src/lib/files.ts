@@ -14,6 +14,15 @@ import { api, currentSession } from './session';
 
 export const absUri = (url: string | null | undefined) => fileUri(currentSession().server, url);
 
+/** Удаляем только временную копию, созданную Expo DocumentPicker внутри кэша приложения. */
+export function discardPickerCopy(uri: string) {
+  if (Platform.OS === 'web' || !uri.startsWith('file://')) return;
+  try {
+    const file = new FsFile(uri);
+    if (file.name && file.uri === new FsFile(Paths.cache, 'DocumentPicker', file.name).uri && file.exists) file.delete();
+  } catch { /* Кэш также может очистить ОС. */ }
+}
+
 export function uploadPicked<T = Attachment>(f: PickedFile, o: { path?: string; fields?: [string, string][]; onProgress?: (p: number) => void; signal?: AbortSignal } = {}): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     void (async () => {

@@ -16,7 +16,7 @@ import { gated } from '../../ui/modules';
 /**
  * Мои продажи: выплата за месяц, показатели плана, продажи, записанные вручную,
  * и загрузка отчёта 1С. У руководителя — вкладка «Команда», а показатели
- * плана и правила выплат он меняет прямо здесь. Файлы KPI — на сайте.
+ * плана и правила выплат он меняет прямо здесь.
  */
 function SalesScreen() {
   const params = useLocalSearchParams<{ month?: string; view?: string }>();
@@ -52,6 +52,8 @@ function SalesScreen() {
         />
       )}
       <MonthSwitcher month={month} current={current} onChange={setMonth} />
+      {can && (can.kpi_file || can.reports) && <Button title="Файлы KPI и связи с 1С" variant="secondary"
+        onPress={() => router.push({ pathname: '/sales/sources', params: { month } })} />}
       {m.isError && (
         <Card>
           <Empty title="Не удалось открыть продажи" text={errText(m.error)} action={<Button title="Повторить" variant="secondary" onPress={() => m.refetch()} />} />
@@ -103,7 +105,7 @@ function Team({ month, team, loading }: { month: string; team: SalesTeam | undef
       ))}
       <View style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: p.line }}>
         <Text variant="caption" tone="faint">
-          План и правила выплат меняются на экране сотрудника. Файлы KPI и сопоставление менеджеров из отчётов — на сайте, в разделе «Продажи».
+          План и правила выплат меняются на экране сотрудника.
         </Text>
       </View>
     </Card>

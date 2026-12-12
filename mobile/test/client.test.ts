@@ -1,17 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createClient, newIdempotencyKey, normalizeBaseUrl } from '../src/lib/client';
+import { ApiError, createClient, newIdempotencyKey, normalizeBaseUrl, serverAddress } from '../src/lib/client';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('normalizeBaseUrl', () => {
   it('достраивает схему и /api/v1, убирает слеши', () => {
-    expect(normalizeBaseUrl('offix.example.ru')).toBe('http://offix.example.ru/api/v1');
+    expect(normalizeBaseUrl('offix.example.ru')).toBe('https://offix.example.ru/api/v1');
     expect(normalizeBaseUrl(' https://offix.example.ru/ ')).toBe('https://offix.example.ru/api/v1');
     expect(normalizeBaseUrl('http://10.0.2.2:4000/api/v1/')).toBe('http://10.0.2.2:4000/api/v1');
   });
   it('пустая строка остаётся пустой', () => {
     expect(normalizeBaseUrl('   ')).toBe('');
   });
+});
+
+it('изолирует рабочий вход, адреса с реквизитами и локальные HTTP-серверы', () => {
+  for (const address of ['', 'http://example.org', 'https://name:pw@example.org', 'https://offixcrm.ru',
+    'https://example.org/api/v2', 'https://example.org/?q=abc', 'https://example.org/#foo']) {
+    expect(serverAddress(address, false)).toBeNull();
+  }
+  expect(serverAddress('example.org', false)).toBe('https://example.org/api/v1');
+  expect(serverAddress('http://localhost:4000', true)).toBe('http://localhost:4000/api/v1');
+});
+
+it('ответ от предыдущей сессии не завершает новую', async () => {
+  let token = 'old';
+  const onUnauthorized = vi.fn();
+  const api = createClient({ baseUrl: () => 'https://example.org', token: () => token, onUnauthorized,
+    fetch: async () => { token = 'new'; return json(401, {}); } });
+  await expect(api('/users/me')).rejects.toMatchObject({ status: 401 });
+  expect(onUnauthorized).not.toHaveBeenCalled();
 });
 
 describe('createClient', () => {
