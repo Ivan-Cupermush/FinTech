@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '../../lib/fx';
+import { useMe } from '../../lib/queries';
+import { fixedTabs } from '../../lib/linen';
 import { tabSlots } from '../../lib/modules';
 import { MAX_STEPS, swipeSteps, wrap } from '../../lib/orbit';
 import { font, usePalette } from '../../lib/theme';
@@ -30,7 +32,9 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
   const routes = slots.visible.map((i) => state.routes[i]!);
   const center = Math.max(slots.at, 0);
   const half = width >= 325 * Math.max(fontScale, 1) ? 2 : 1;
-  const cell = width / (half * 2 + 1);
+  const orbit = useMe().data?.role === 'owner' && routes.length > 5;
+  const fixed = fixedTabs(routes.length, slots.at);
+  const cell = width / (orbit ? half * 2 + 1 : Math.max(fixed.length, 1));
   const reach = half + MAX_STEPS;
   const signature = routes.map((r) => r.key).join('|');
 
@@ -66,7 +70,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
   }
 
   const pan = PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => !moving.current && Math.abs(g.dx) > 7 && Math.abs(g.dx) > Math.abs(g.dy),
+    onMoveShouldSetPanResponderCapture: (_, g) => orbit && !moving.current && Math.abs(g.dx) > 7 && Math.abs(g.dx) > Math.abs(g.dy),
     onPanResponderMove: (_, { dx }) => shift.setValue(Math.max(-cell * MAX_STEPS, Math.min(cell * MAX_STEPS, dx))),
     onPanResponderRelease: (_, g) => settle(swipeSteps(g.dx, g.vx, cell)),
     onPanResponderTerminate: () => settle(0),
@@ -76,10 +80,10 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
     const route = routes[index]!;
     const options = descriptors[route.key]!.options;
     const badge = options.tabBarBadge;
-    const focused = index === slots.at && (grid || offset === 0);
+    const focused = index === slots.at && (!orbit || grid || offset === 0);
     const label = labels[route.name] ?? options.title ?? route.name;
-    const hidden = !grid && Math.abs(offset) > half;
-    const scale = grid || reduce ? 1 : shift.interpolate({
+    const hidden = orbit && !grid && Math.abs(offset) > half;
+    const scale = grid || reduce || !orbit ? 1 : shift.interpolate({
       inputRange: [(-offset - 1) * cell, -offset * cell, (1 - offset) * cell],
       outputRange: [0.84, 1.1, 0.84], extrapolate: 'clamp',
     });
@@ -96,7 +100,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
         }}
         onPress={() => {
           if (moving.current) return;
-          if (grid || !offset) { setMenu(false); select(index); }
+          if (grid || !orbit || !offset) { setMenu(false); select(index); }
           else settle(offset);
         }}
         style={{ width: grid ? '33.33%' : cell, alignItems: 'center', justifyContent: 'center', gap: 1, height: grid ? 88 : TAB_BAR_HEIGHT }}>
@@ -119,7 +123,10 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
       <Glass tone="surface" radius={32} interactive style={{ shadowColor: '#0b0b0f', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}>
         <View {...pan.panHandlers} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           style={{ height: TAB_BAR_HEIGHT, overflow: 'hidden', borderRadius: 32 }} accessibilityRole="tablist">
-          {width > 0 && <>
+          {width > 0 && !orbit && <View style={{ flexDirection:'row' }}>
+            {fixed.map(i => <View key={routes[i]!.key} style={{ borderRadius:25, backgroundColor:i===slots.at ? p.accentSoft : 'transparent' }}>{item(i,i)}</View>)}
+          </View>}
+          {width > 0 && orbit && <>
             {slots.at >= 0 && <View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: half * cell, width: cell, borderRadius: 25, borderWidth: 1, borderColor: p.line, backgroundColor: p.accentSoft }} />}
             <Animated.View style={{ flexDirection: 'row', position: 'absolute', left: -cell * MAX_STEPS, width: cell * (2 * reach + 1), transform: [{ translateX: shift }] }}>
               {Array.from({ length: 2 * reach + 1 }, (_, i) => item(wrap(center + i - reach, routes.length), i - reach))}

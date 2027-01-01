@@ -10,24 +10,33 @@ import { Button, Text } from '../ui/primitives';
 export default function Workplace() {
   const [unavailable, setUnavailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const openApp = async () => {
+  const [linenMissing, setLinenMissing] = useState(false);
+  const openApp = async (linen: boolean) => {
     try {
       await startActivityAsync('android.intent.action.MAIN', {
-        packageName: 'com.mesnation',
+        packageName: linen ? 'ru.offix.linen' : 'com.mesnation',
         className: 'com.mesnation.MainActivity',
       });
     } catch {
-      setUnavailable(true);
+      if (linen) setLinenMissing(true);
+      else setUnavailable(true);
     }
   };
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
       {Platform.OS === 'android' && (
-        <View style={{ padding: 8 }}>
-          {unavailable
-            ? <Text variant="small">Приложение mesNation недоступно. Войдите в кабинет ниже.</Text>
-            : <Button title="Открыть установленный mesNation" variant="secondary" onPress={openApp} />}
+        <View style={{ padding: 8, gap: 6 }}>
+          {linenMissing ? (
+            <Text variant="small">Offix Лён не установлен.</Text>
+          ) : (
+            <Button title="Открыть Offix Лён" onPress={() => openApp(true)} />
+          )}
+          {unavailable ? (
+            <Text variant="small">Приложение mesNation недоступно. Войдите в кабинет ниже.</Text>
+          ) : (
+            <Button title="Открыть установленный mesNation" variant="secondary" onPress={() => openApp(false)} />
+          )}
         </View>
       )}
       {Platform.OS === 'web' ? (

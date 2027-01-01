@@ -1,0 +1,1692 @@
+diff --git a/mobile/App.tsx b/mobile/App.tsx
+index d553c4f..5f7c10b 100644
+--- a/mobile/App.tsx
++++ b/mobile/App.tsx
+@@ -3,6 +3,7 @@ import { api } from './src/services/api';
+ import { View, ActivityIndicator, StyleSheet, StatusBar, Linking, AppState } from 'react-native';
+ import { NavigationContainer, DefaultTheme, DarkTheme, getFocusedRouteNameFromRoute, NavigationState } from '@react-navigation/native';
+ import { createNativeStackNavigator } from '@react-navigation/native-stack';
++import LinenDock from './src/components/ui/LinenDock';
+ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+ import { ApiError, clearToken, getToken, onUnauthorized } from './src/services/http';
+ import { connectSocket, disconnectSocket } from './src/services/socket';
+@@ -351,6 +352,7 @@ function MainTabs({ onLogout }: { onLogout: () => void }) {
+ 
+   return (
+     <Tab.Navigator
++      tabBar={props => <LinenDock {...props} />}
+       screenListeners={{
+         state: (e: any) => {
+           const st = e.data?.state;
+diff --git a/mobile/android/app/src/main/java/com/mobileapp/OffixShareModule.kt b/mobile/android/app/src/main/java/com/mobileapp/OffixShareModule.kt
+index fc2695a..7c425e9 100644
+--- a/mobile/android/app/src/main/java/com/mobileapp/OffixShareModule.kt
++++ b/mobile/android/app/src/main/java/com/mobileapp/OffixShareModule.kt
+@@ -59,6 +59,23 @@ class OffixShareModule(private val ctx: ReactApplicationContext) : ReactContextB
+ 
+   override fun getName(): String = NAME
+ 
++  @ReactMethod
++  fun openFinTech(path: String, promise: Promise) {
++    if (path !in setOf("goals", "meetings", "summary", "integrations")) {
++      promise.reject("INVALID_PATH", "Unknown section")
++      return
++    }
++    try {
++      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("offix-preview:///$path"))
++        .setClassName("ru.offix.preview", "ru.offix.preview.MainActivity")
++        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++      ctx.startActivity(intent)
++      promise.resolve(true)
++    } catch (e: Exception) {
++      promise.reject("UNAVAILABLE", "Offix Preview", e)
++    }
++  }
++
+   override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {}
+ 
+   override fun onNewIntent(intent: Intent) {
+diff --git a/mobile/src/screens/AddMembersScreen.tsx b/mobile/src/screens/AddMembersScreen.tsx
+index 19f259e..3c4f363 100644
+--- a/mobile/src/screens/AddMembersScreen.tsx
++++ b/mobile/src/screens/AddMembersScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useCallback } from 'react';
+ import {
+   View, Text, FlatList, TouchableOpacity, Platform,
+@@ -75,13 +76,15 @@ export default function AddMembersScreen({ route, navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
+-          <ChevronLeft size={24} color={T.textPrimary} strokeWidth={2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>ДОБАВИТЬ УЧАСТНИКОВ</Text>
+-        <View style={{ width: 40 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.headerBackBtn, linen.icon]}>
++            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>ДОБАВИТЬ УЧАСТНИКОВ</Text>
++          <View style={{ width: 40 }} />
++        </View>
++      </LinenHeader>
+ 
+       <View style={styles.searchWrap}>
+         <View style={styles.searchBar}>
+diff --git a/mobile/src/screens/AppearanceScreen.tsx b/mobile/src/screens/AppearanceScreen.tsx
+index 7390384..03c65cc 100644
+--- a/mobile/src/screens/AppearanceScreen.tsx
++++ b/mobile/src/screens/AppearanceScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useEffect, useMemo, useState } from 'react';
+ import { View, Text, ScrollView, TouchableOpacity, Switch } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -51,13 +52,15 @@ export default function AppearanceScreen({ navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={T.textPrimary} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Внешний вид</Text>
+-        <View style={styles.iconBtn} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Внешний вид</Text>
++          <View style={[styles.iconBtn, linen.icon]} />
++        </View>
++      </LinenHeader>
+ 
+       <ScrollView contentContainerStyle={styles.body}>
+         {/* ===== Живой предпросмотр ===== */}
+diff --git a/mobile/src/screens/ChatInfoScreen.tsx b/mobile/src/screens/ChatInfoScreen.tsx
+index adc00a9..476d941 100644
+--- a/mobile/src/screens/ChatInfoScreen.tsx
++++ b/mobile/src/screens/ChatInfoScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useEffect, useCallback } from 'react';
+ import {
+   View,
+@@ -355,30 +356,32 @@ export default function ChatInfoScreen({ navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={C.text} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>{isGroup ? 'Группа' : 'Информация'}</Text>
+-        {isGroup && rights.can_change_info ? (
+-          <TouchableOpacity
+-            onPress={() => {
+-              setNewName(name);
+-              setRenameOpen(true);
+-            }}
+-            style={styles.iconBtn}
+-            accessibilityLabel="Изменить название"
+-          >
+-            <Pencil size={20} color={C.accent} />
+-          </TouchableOpacity>
+-        ) : !isGroup && peer ? (
+-          <TouchableOpacity onPress={() => setContactMenu(true)} style={styles.iconBtn} accessibilityLabel="Ещё">
+-            <MoreVertical size={22} color={C.text} />
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
+           </TouchableOpacity>
+-        ) : (
+-          <View style={styles.iconBtn} />
+-        )}
+-      </View>
++          <Text style={[styles.headerTitle, linen.text]}>{isGroup ? 'Группа' : 'Информация'}</Text>
++          {isGroup && rights.can_change_info ? (
++            <TouchableOpacity
++              onPress={() => {
++                setNewName(name);
++                setRenameOpen(true);
++              }}
++              style={[styles.iconBtn, linen.icon]}
++              accessibilityLabel="Изменить название"
++            >
++              <Pencil size={20} color="#FFFFFF" />
++            </TouchableOpacity>
++          ) : !isGroup && peer ? (
++            <TouchableOpacity onPress={() => setContactMenu(true)} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Ещё">
++              <MoreVertical size={22} color="#FFFFFF" />
++            </TouchableOpacity>
++          ) : (
++            <View style={[styles.iconBtn, linen.icon]} />
++          )}
++        </View>
++      </LinenHeader>
+ 
+       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+         {/* ===== HERO ===== */}
+diff --git a/mobile/src/screens/ChatListScreen.tsx b/mobile/src/screens/ChatListScreen.tsx
+index f17db36..ae9f7d7 100644
+--- a/mobile/src/screens/ChatListScreen.tsx
++++ b/mobile/src/screens/ChatListScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+ import {
+   View,
+@@ -440,47 +441,49 @@ export default function ChatListScreen({ navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top']}>
+-      <View style={styles.header}>
+-        <View style={{ flex: 1 }}>
+-          <Text style={styles.title}>ЧАТЫ</Text>
+-          {companyName ? (
+-            <Text style={styles.companyName} numberOfLines={1}>
+-              {companyName}
+-            </Text>
+-          ) : null}
++      <LinenHeader tab>
++        <View style={[styles.header, linen.row]}>
++          <View style={{ flex: 1 }}>
++            <Text style={[styles.title, linen.title]}>ЧАТЫ</Text>
++            {companyName ? (
++              <Text style={[styles.companyName, linen.subtitle]} numberOfLines={1}>
++                {companyName}
++              </Text>
++            ) : null}
++          </View>
++          <HeaderBell style={[styles.profileBtn, linen.icon, { marginRight: 6 }]} color="#FFFFFF" />
++          <TouchableOpacity style={[styles.profileBtn, linen.icon]} onPress={() => navigation.navigate('Profile')} activeOpacity={0.7} accessibilityLabel="Профиль">
++            <UserRound size={20} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
+         </View>
+-        <HeaderBell style={[styles.profileBtn, { marginRight: 10 }]} color={C.accent} />
+-        <TouchableOpacity style={styles.profileBtn} onPress={() => navigation.navigate('Profile')} activeOpacity={0.7} accessibilityLabel="Профиль">
+-          <UserRound size={20} color={C.accent} strokeWidth={2} />
+-        </TouchableOpacity>
+-      </View>
+ 
+-      <View style={styles.searchBar}>
+-        <Search size={18} color={C.textMuted} strokeWidth={2} />
+-        <TextInput
+-          style={styles.searchInput}
+-          placeholder="Поиск чатов и сотрудников"
+-          placeholderTextColor={T.textMuted}
+-          value={query}
+-          onChangeText={setQuery}
+-        />
+-        {query ? (
+-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Очистить">
+-            <X size={18} color={C.textMuted} />
+-          </TouchableOpacity>
+-        ) : null}
+-      </View>
++        <View style={[styles.searchBar, {marginHorizontal:14,backgroundColor:T.card}]}>
++          <Search size={18} color={C.textMuted} strokeWidth={2} />
++          <TextInput
++            style={styles.searchInput}
++            placeholder="Поиск чатов и сотрудников"
++            placeholderTextColor={T.textMuted}
++            value={query}
++            onChangeText={setQuery}
++          />
++          {query ? (
++            <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Очистить">
++              <X size={18} color={C.textMuted} />
++            </TouchableOpacity>
++          ) : null}
++        </View>
+ 
+-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.filtersWrap}>
+-        {FILTERS.map((f) => (
+-          <TouchableOpacity key={f.key} onPress={() => setFilter(f.key)} style={[styles.chip, filter === f.key && styles.chipActive]} activeOpacity={0.8}>
+-            <Text style={[styles.chipText, filter === f.key && styles.chipTextActive]}>
+-              {f.label}
+-              {f.key === 'unread' && unreadTotal ? ` ${unreadTotal}` : ''}
+-            </Text>
+-          </TouchableOpacity>
+-        ))}
+-      </ScrollView>
++        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={[styles.filtersWrap, {paddingBottom:8}]}>
++          {FILTERS.map((f) => (
++            <TouchableOpacity key={f.key} onPress={() => setFilter(f.key)} style={[styles.chip, linen.chip, filter === f.key && linen.selected]} activeOpacity={0.8}>
++              <Text style={[styles.chipText, linen.chipText, filter === f.key && linen.selectedText]}>
++                {f.label}
++                {f.key === 'unread' && unreadTotal ? ` ${unreadTotal}` : ''}
++              </Text>
++            </TouchableOpacity>
++          ))}
++        </ScrollView>
++      </LinenHeader>
+ 
+       {loading && chats.length === 0 ? (
+         <View style={styles.center}>
+diff --git a/mobile/src/screens/CreateChatScreen.tsx b/mobile/src/screens/CreateChatScreen.tsx
+index b130310..0400b35 100644
+--- a/mobile/src/screens/CreateChatScreen.tsx
++++ b/mobile/src/screens/CreateChatScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useEffect, useMemo } from 'react';
+ import {
+   View,
+@@ -177,15 +178,17 @@ export default function CreateChatScreen({ navigation, route }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={back} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={C.text} />
+-        </TouchableOpacity>
+-        <View style={{ flex: 1 }}>
+-          <Text style={styles.headerTitle}>{title}</Text>
+-          {subtitle ? <Text style={styles.headerSub}>{subtitle}</Text> : null}
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={back} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
++          </TouchableOpacity>
++          <View style={{ flex: 1 }}>
++            <Text style={[styles.headerTitle, linen.text]}>{title}</Text>
++            {subtitle ? <Text style={[styles.headerSub, linen.subtitle]}>{subtitle}</Text> : null}
++          </View>
+         </View>
+-      </View>
++      </LinenHeader>
+ 
+       {step === 'details' ? (
+         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+diff --git a/mobile/src/screens/MediaListScreen.tsx b/mobile/src/screens/MediaListScreen.tsx
+index b5c0596..91c1462 100644
+--- a/mobile/src/screens/MediaListScreen.tsx
++++ b/mobile/src/screens/MediaListScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useCallback, useEffect, useState } from 'react';
+ import { stopVoice, toggleVoice } from '../components/chat/voice/voicePlayer';
+ import { useVoiceFor } from '../components/chat/voice/useVoice';
+@@ -164,13 +165,15 @@ export default function MediaListScreen({ route, navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={C.text} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Материалы чата</Text>
+-        <View style={styles.iconBtn} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Материалы чата</Text>
++          <View style={[styles.iconBtn, linen.icon]} />
++        </View>
++      </LinenHeader>
+       <View style={styles.tabs}>
+         {TABS.map((t) => (
+           <TouchableOpacity key={t.key} style={[styles.tab, kind === t.key && styles.tabActive]} onPress={() => setKind(t.key)}>
+diff --git a/mobile/src/screens/NotificationSettingsScreen.tsx b/mobile/src/screens/NotificationSettingsScreen.tsx
+index ee09d18..73a40b6 100644
+--- a/mobile/src/screens/NotificationSettingsScreen.tsx
++++ b/mobile/src/screens/NotificationSettingsScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useEffect, useState } from 'react';
+ import { View, Text, ScrollView, TouchableOpacity, Switch, Alert } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -105,13 +106,15 @@ export default function NotificationSettingsScreen({ navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={T.textPrimary} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Уведомления</Text>
+-        <View style={styles.iconBtn} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Уведомления</Text>
++          <View style={[styles.iconBtn, linen.icon]} />
++        </View>
++      </LinenHeader>
+ 
+       <ScrollView contentContainerStyle={styles.body}>
+         {/* Как доставляются */}
+diff --git a/mobile/src/screens/NotificationsScreen.tsx b/mobile/src/screens/NotificationsScreen.tsx
+index 84f66cd..082254d 100644
+--- a/mobile/src/screens/NotificationsScreen.tsx
++++ b/mobile/src/screens/NotificationsScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { View, Text, TouchableOpacity, SectionList, RefreshControl, ActivityIndicator, Alert, StatusBar } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -146,15 +147,17 @@ export default function NotificationsScreen({ navigation }: any) {
+   return (
+     <SafeAreaView style={styles.container} edges={['top']}>
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={T.textPrimary} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Уведомления</Text>
+-        <TouchableOpacity onPress={clearAll} style={styles.headerBtn} disabled={!items?.length} accessibilityLabel="Очистить всё">
+-          <Trash2 size={20} color={items?.length ? T.textSecondary : T.disabled} />
+-        </TouchableOpacity>
+-      </View>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.headerBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Уведомления</Text>
++          <TouchableOpacity onPress={clearAll} style={[styles.headerBtn, linen.icon]} disabled={!items?.length} accessibilityLabel="Очистить всё">
++            <Trash2 size={20} color={items?.length ? T.textSecondary : T.disabled} />
++          </TouchableOpacity>
++        </View>
++      </LinenHeader>
+ 
+       <View style={styles.filters}>
+         {FILTERS.map((f) => (
+diff --git a/mobile/src/screens/ProfileScreen.tsx b/mobile/src/screens/ProfileScreen.tsx
+index c2dfe51..e5cbdec 100644
+--- a/mobile/src/screens/ProfileScreen.tsx
++++ b/mobile/src/screens/ProfileScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useEffect, useCallback } from 'react';
+ import {
+   View,
+@@ -241,22 +242,24 @@ export default function ProfileScreen({ navigation, onLogout }: any) {
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+       {/* ===== HEADER ===== */}
+-      <View style={styles.header}>
+-        <View style={styles.headerSide}>
+-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
+-            <ChevronLeft size={24} color={T.textPrimary} strokeWidth={2} />
+-          </TouchableOpacity>
+-        </View>
+-        <Text style={styles.headerTitle}>ПРОФИЛЬ</Text>
+-        <View style={[styles.headerSide, { justifyContent: 'flex-end', gap: 8 }]}>
+-          <TouchableOpacity onPress={() => openQrProfile()} style={styles.headerEditBtn} accessibilityLabel="Мой QR-код">
+-            <QrCode size={19} color={T.accent} strokeWidth={2} />
+-          </TouchableOpacity>
+-          <TouchableOpacity onPress={openEditModal} style={styles.headerEditBtn} accessibilityLabel="Редактировать профиль">
+-            <Pencil size={18} color={T.accent} strokeWidth={2} />
+-          </TouchableOpacity>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <View style={styles.headerSide}>
++            <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.headerBackBtn, linen.icon]}>
++              <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
++          </View>
++          <Text style={[styles.headerTitle, linen.text]}>ПРОФИЛЬ</Text>
++          <View style={[styles.headerSide, { justifyContent: 'flex-end', gap: 8 }]}>
++            <TouchableOpacity onPress={() => openQrProfile()} style={[styles.headerEditBtn, linen.icon]} accessibilityLabel="Мой QR-код">
++              <QrCode size={19} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
++            <TouchableOpacity onPress={openEditModal} style={[styles.headerEditBtn, linen.icon]} accessibilityLabel="Редактировать профиль">
++              <Pencil size={18} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
++          </View>
+         </View>
+-      </View>
++      </LinenHeader>
+ 
+       <ScrollView
+         contentContainerStyle={styles.scrollContent}
+diff --git a/mobile/src/screens/SettingsScreen.tsx b/mobile/src/screens/SettingsScreen.tsx
+index f153e5c..5dfbad6 100644
+--- a/mobile/src/screens/SettingsScreen.tsx
++++ b/mobile/src/screens/SettingsScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useEffect } from 'react';
+ import {
+   View,
+@@ -149,10 +150,12 @@ export default function SettingsScreen({ navigation, onLogout }: any) {
+         showsVerticalScrollIndicator={false}
+       >
+         {/* ===== HERO HEADER ===== */}
+-        <View style={styles.heroSection}>
+-          <Text style={styles.bigTitle}>НАСТРОЙКИ</Text>
+-          {currentUser?.company_name ? <Text style={styles.bigSubtitle}>{currentUser.company_name}</Text> : null}
+-        </View>
++        <LinenHeader tab>
++          <View style={[styles.heroSection, linen.row]}>
++            <Text style={[styles.bigTitle, linen.title]}>НАСТРОЙКИ</Text>
++            {currentUser?.company_name ? <Text style={[styles.bigSubtitle, linen.subtitle]}>{currentUser.company_name}</Text> : null}
++          </View>
++        </LinenHeader>
+ 
+         {/* ===== ПРОФИЛЬ (кликабельный с аватаркой) ===== */}
+         {currentUser && (
+diff --git a/mobile/src/screens/ShareTargetScreen.tsx b/mobile/src/screens/ShareTargetScreen.tsx
+index f17c01d..18670f6 100644
+--- a/mobile/src/screens/ShareTargetScreen.tsx
++++ b/mobile/src/screens/ShareTargetScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useMemo, useState } from 'react';
+ import { View, Text, TouchableOpacity, Image, KeyboardAvoidingView, ScrollView, } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -134,15 +135,17 @@ export default function ShareTargetScreen({ navigation }: any) {
+   return (
+     <SafeAreaView style={styles.root} edges={['top']}>
+       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+-        <View style={styles.header}>
+-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Отмена">
+-            <X size={24} color={T.textPrimary} />
+-          </TouchableOpacity>
+-          <View style={{ flex: 1 }}>
+-            <Text style={styles.title}>Отправить в…</Text>
+-            <Text style={styles.subtitle}>Выберите чат — можно несколько</Text>
++        <LinenHeader>
++          <View style={[styles.header, linen.row]}>
++            <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Отмена">
++              <X size={24} color="#FFFFFF" />
++            </TouchableOpacity>
++            <View style={{ flex: 1 }}>
++              <Text style={[styles.title, linen.text]}>Отправить в…</Text>
++              <Text style={[styles.subtitle, linen.subtitle]}>Выберите чат — можно несколько</Text>
++            </View>
+           </View>
+-        </View>
++        </LinenHeader>
+         <ChatTargetsPicker
+           header={preview}
+           preselectChatId={share?.chatId}
+diff --git a/mobile/src/screens/TopicInfoScreen.tsx b/mobile/src/screens/TopicInfoScreen.tsx
+index f03bad6..6e777cc 100644
+--- a/mobile/src/screens/TopicInfoScreen.tsx
++++ b/mobile/src/screens/TopicInfoScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useEffect } from 'react';
+ import {
+   View,
+@@ -226,13 +227,15 @@ export default function TopicInfoScreen({ navigation }: any) {
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+       {/* ===== HEADER ===== */}
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
+-          <ChevronLeft size={24} color={T.textPrimary} strokeWidth={2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>ПРОФИЛЬ ТОПИКА</Text>
+-        <View style={{ width: 40 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.headerBackBtn, linen.icon]}>
++            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>ПРОФИЛЬ ТОПИКА</Text>
++          <View style={{ width: 40 }} />
++        </View>
++      </LinenHeader>
+ 
+       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+         {/* ===== HERO ===== */}
+diff --git a/mobile/src/screens/TopicListScreen.tsx b/mobile/src/screens/TopicListScreen.tsx
+index 6ccbe45..ed228d3 100644
+--- a/mobile/src/screens/TopicListScreen.tsx
++++ b/mobile/src/screens/TopicListScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useCallback, useEffect } from 'react';
+ import {
+   View,
+@@ -159,31 +160,33 @@ export default function TopicListScreen({ navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={C.text} />
+-        </TouchableOpacity>
+-        <TouchableOpacity style={styles.headerMain} onPress={() => navigation.navigate('ChatInfo', { chatId })} activeOpacity={0.7}>
+-          {chat?.avatar_url ? (
+-            <Image source={{ uri: SERVER_URL + chat.avatar_url }} style={styles.headerAvatar} />
+-          ) : (
+-            <View style={[styles.headerAvatar, { backgroundColor: hashColor(chatName) }]}>
+-              <Text style={styles.headerAvatarText}>{initials(chatName)}</Text>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
++          </TouchableOpacity>
++          <TouchableOpacity style={styles.headerMain} onPress={() => navigation.navigate('ChatInfo', { chatId })} activeOpacity={0.7}>
++            {chat?.avatar_url ? (
++              <Image source={{ uri: SERVER_URL + chat.avatar_url }} style={styles.headerAvatar} />
++            ) : (
++              <View style={[styles.headerAvatar, { backgroundColor: hashColor(chatName) }]}>
++                <Text style={styles.headerAvatarText}>{initials(chatName)}</Text>
++              </View>
++            )}
++            <View style={{ flex: 1 }}>
++              <Text style={[styles.headerTitle, linen.text]} numberOfLines={1}>
++                {chatName}
++              </Text>
++              <Text style={[styles.headerSub, linen.subtitle]}>
++                {topics.length} {plural(topics.length, ['тема', 'темы', 'тем'])} · {members} {plural(members, ['участник', 'участника', 'участников'])}
++              </Text>
+             </View>
+-          )}
+-          <View style={{ flex: 1 }}>
+-            <Text style={styles.headerTitle} numberOfLines={1}>
+-              {chatName}
+-            </Text>
+-            <Text style={styles.headerSub}>
+-              {topics.length} {plural(topics.length, ['тема', 'темы', 'тем'])} · {members} {plural(members, ['участник', 'участника', 'участников'])}
+-            </Text>
+-          </View>
+-        </TouchableOpacity>
+-        <TouchableOpacity onPress={() => navigation.navigate('ChatInfo', { chatId })} style={styles.iconBtn} accessibilityLabel="Информация о группе">
+-          <Info size={22} color={C.text} />
+-        </TouchableOpacity>
+-      </View>
++          </TouchableOpacity>
++          <TouchableOpacity onPress={() => navigation.navigate('ChatInfo', { chatId })} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Информация о группе">
++            <Info size={22} color="#FFFFFF" />
++          </TouchableOpacity>
++        </View>
++      </LinenHeader>
+ 
+       {loading ? (
+         <ActivityIndicator size="large" color={C.accent} style={{ marginTop: 40 }} />
+diff --git a/mobile/src/screens/UserProfileScreen.tsx b/mobile/src/screens/UserProfileScreen.tsx
+index 6d5b71f..ed27801 100644
+--- a/mobile/src/screens/UserProfileScreen.tsx
++++ b/mobile/src/screens/UserProfileScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../components/ui/LinenHeader';
+ import React, { useState, useEffect, useCallback } from 'react';
+ import {
+   View,
+@@ -200,26 +201,28 @@ export default function UserProfileScreen({ navigation }: any) {
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+       {/* ===== HEADER ===== */}
+-      <View style={styles.header}>
+-        <View style={styles.headerSide}>
+-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
+-            <ChevronLeft size={24} color={T.textPrimary} strokeWidth={2} />
+-          </TouchableOpacity>
+-        </View>
+-        <Text style={styles.headerTitle}>ПРОФИЛЬ</Text>
+-        <View style={[styles.headerSide, styles.headerActions]}>
+-          {user ? (
+-            <TouchableOpacity onPress={() => openQrProfile(user.id)} style={styles.headerBackBtn} accessibilityLabel="QR-код">
+-              <QrCode size={21} color={T.textPrimary} strokeWidth={2} />
+-            </TouchableOpacity>
+-          ) : null}
+-          {user && meId !== null && user.id !== meId ? (
+-            <TouchableOpacity onPress={() => setMenuOpen(true)} style={styles.headerBackBtn} accessibilityLabel="Ещё">
+-              <MoreVertical size={22} color={T.textPrimary} strokeWidth={2} />
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <View style={styles.headerSide}>
++            <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.headerBackBtn, linen.icon]}>
++              <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2} />
+             </TouchableOpacity>
+-          ) : null}
++          </View>
++          <Text style={[styles.headerTitle, linen.text]}>ПРОФИЛЬ</Text>
++          <View style={[styles.headerSide, styles.headerActions]}>
++            {user ? (
++              <TouchableOpacity onPress={() => openQrProfile(user.id)} style={[styles.headerBackBtn, linen.icon]} accessibilityLabel="QR-код">
++                <QrCode size={21} color="#FFFFFF" strokeWidth={2} />
++              </TouchableOpacity>
++            ) : null}
++            {user && meId !== null && user.id !== meId ? (
++              <TouchableOpacity onPress={() => setMenuOpen(true)} style={[styles.headerBackBtn, linen.icon]} accessibilityLabel="Ещё">
++                <MoreVertical size={22} color="#FFFFFF" strokeWidth={2} />
++              </TouchableOpacity>
++            ) : null}
++          </View>
+         </View>
+-      </View>
++      </LinenHeader>
+ 
+       {loading ? (
+         <View style={styles.loadingWrap}>
+diff --git a/mobile/src/screens/crm/CreateTaskScreen.tsx b/mobile/src/screens/crm/CreateTaskScreen.tsx
+index 6d88c98..a320707 100644
+--- a/mobile/src/screens/crm/CreateTaskScreen.tsx
++++ b/mobile/src/screens/crm/CreateTaskScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useEffect } from 'react';
+ import {
+   View,
+@@ -366,33 +367,35 @@ export default function CreateTaskScreen({ navigation, route }: any) {
+   return (
+     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+       {/* ===== HEADER ===== */}
+-      <View style={styles.header}>
+-        <TouchableOpacity
+-          onPress={() => navigation.goBack()}
+-          style={styles.headerBackBtn}
+-        >
+-          <ChevronLeft size={24} color={T.textPrimary} strokeWidth={2} />
+-        </TouchableOpacity>
+-        <View style={styles.headerTitleWrap}>
+-          <Text style={styles.headerTitle}>{isEdit ? 'РЕДАКТИРОВАТЬ' : request ? 'НОВЫЙ ЗАПРОС' : 'СОЗДАТЬ ЗАДАЧУ'}</Text>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity
++            onPress={() => navigation.goBack()}
++            style={[styles.headerBackBtn, linen.icon]}
++          >
++            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
++          <View style={styles.headerTitleWrap}>
++            <Text style={[styles.headerTitle, linen.text]}>{isEdit ? 'РЕДАКТИРОВАТЬ' : request ? 'НОВЫЙ ЗАПРОС' : 'СОЗДАТЬ ЗАДАЧУ'}</Text>
++          </View>
++          <TouchableOpacity
++            onPress={handleCreate}
++            disabled={loading || !title.trim()}
++            style={[
++              styles.headerCreateBtn,
++              request && { backgroundColor: T.violet },
++              (loading || !title.trim()) && [styles.headerCreateBtnDisabled, { backgroundColor:"rgba(255,255,255,.16)" }],
++            ]}
++            accessibilityLabel={isEdit ? 'Сохранить' : request ? 'Отправить запрос' : 'Создать задачу'}
++          >
++            {loading ? (
++              <ActivityIndicator color={T.onAccent} size="small" />
++            ) : (
++              <Check size={20} color={T.onAccent} strokeWidth={2.5} />
++            )}
++          </TouchableOpacity>
+         </View>
+-        <TouchableOpacity
+-          onPress={handleCreate}
+-          disabled={loading || !title.trim()}
+-          style={[
+-            styles.headerCreateBtn,
+-            request && { backgroundColor: T.violet },
+-            (loading || !title.trim()) && styles.headerCreateBtnDisabled,
+-          ]}
+-          accessibilityLabel={isEdit ? 'Сохранить' : request ? 'Отправить запрос' : 'Создать задачу'}
+-        >
+-          {loading ? (
+-            <ActivityIndicator color={T.onAccent} size="small" />
+-          ) : (
+-            <Check size={20} color={T.onAccent} strokeWidth={2.5} />
+-          )}
+-        </TouchableOpacity>
+-      </View>
++      </LinenHeader>
+ 
+       {prefilling ? (
+         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+diff --git a/mobile/src/screens/crm/EmployeeStatsScreen.tsx b/mobile/src/screens/crm/EmployeeStatsScreen.tsx
+index 9ccc06f..46cbe33 100644
+--- a/mobile/src/screens/crm/EmployeeStatsScreen.tsx
++++ b/mobile/src/screens/crm/EmployeeStatsScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useCallback } from 'react';
+ import {
+   View, Text, ScrollView, RefreshControl, Platform,
+@@ -69,15 +70,17 @@ export default function EmployeeStatsScreen({ route, navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container}>
+-      <View style={styles.headerRow}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+-          <ArrowLeft size={22} color={T.textPrimary} strokeWidth={2.2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle} numberOfLines={1}>
+-          {userName || 'Сотрудник'}
+-        </Text>
+-        <View style={{ width: 44 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.headerRow, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, linen.icon]}>
++            <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]} numberOfLines={1}>
++            {userName || 'Сотрудник'}
++          </Text>
++          <View style={{ width: 44 }} />
++        </View>
++      </LinenHeader>
+ 
+       <ScrollView
+         contentContainerStyle={styles.scrollContent}
+diff --git a/mobile/src/screens/crm/ImportExcelScreen.tsx b/mobile/src/screens/crm/ImportExcelScreen.tsx
+index 1061336..4b53be3 100644
+--- a/mobile/src/screens/crm/ImportExcelScreen.tsx
++++ b/mobile/src/screens/crm/ImportExcelScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState } from 'react';
+ import {
+   View, Text, TouchableOpacity, ActivityIndicator,
+@@ -72,13 +73,15 @@ export default function ImportExcelScreen({ navigation }: any) {
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+ 
+       {/* Header row с back-кнопкой */}
+-      <View style={styles.headerRow}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+-          <ArrowLeft size={22} color={T.textPrimary} strokeWidth={2.2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle} numberOfLines={1}>Импорт</Text>
+-        <View style={{ width: 44 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.headerRow, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, linen.icon]}>
++            <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]} numberOfLines={1}>Импорт</Text>
++          <View style={{ width: 44 }} />
++        </View>
++      </LinenHeader>
+ 
+       <ScrollView
+         contentContainerStyle={styles.scrollContent}
+diff --git a/mobile/src/screens/crm/KpiClientsScreen.tsx b/mobile/src/screens/crm/KpiClientsScreen.tsx
+index 0acc510..5b8b2ca 100644
+--- a/mobile/src/screens/crm/KpiClientsScreen.tsx
++++ b/mobile/src/screens/crm/KpiClientsScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useCallback, useEffect, useState } from 'react';
+ import { View, Text, TouchableOpacity, ScrollView, TextInput, Alert, ActivityIndicator, StatusBar, Platform } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -88,13 +89,15 @@ export default function KpiClientsScreen({ navigation }: any) {
+   return (
+     <SafeAreaView style={styles.container}>
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+-      <View style={styles.headerRow}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+-          <ArrowLeft size={22} color={T.textPrimary} strokeWidth={2.2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Клиенты для KPI</Text>
+-        <View style={{ width: 44 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.headerRow, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, linen.icon]}>
++            <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Клиенты для KPI</Text>
++          <View style={{ width: 44 }} />
++        </View>
++      </LinenHeader>
+       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+         <View style={styles.segments}>
+           {(['ep', 'akb_merge'] as Kind[]).map((k) => (
+diff --git a/mobile/src/screens/crm/KpiImportScreen.tsx b/mobile/src/screens/crm/KpiImportScreen.tsx
+index e252317..f6296e9 100644
+--- a/mobile/src/screens/crm/KpiImportScreen.tsx
++++ b/mobile/src/screens/crm/KpiImportScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useCallback, useEffect, useMemo, useState } from 'react';
+ import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, Platform } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -65,13 +66,15 @@ export default function KpiImportScreen({ navigation, route }: any) {
+   return (
+     <SafeAreaView style={styles.container}>
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+-      <View style={styles.headerRow}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+-          <ArrowLeft size={22} color={T.textPrimary} strokeWidth={2.2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Загрузка KPI</Text>
+-        <View style={{ width: 44 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.headerRow, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, linen.icon]}>
++            <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Загрузка KPI</Text>
++          <View style={{ width: 44 }} />
++        </View>
++      </LinenHeader>
+       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
+           {modes.map((m) => {
+diff --git a/mobile/src/screens/crm/KpiRuleScreen.tsx b/mobile/src/screens/crm/KpiRuleScreen.tsx
+index d77514d..e3c54c9 100644
+--- a/mobile/src/screens/crm/KpiRuleScreen.tsx
++++ b/mobile/src/screens/crm/KpiRuleScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useEffect, useState } from 'react';
+ import { View, Text, TouchableOpacity, ScrollView, TextInput, Switch, ActivityIndicator, StatusBar, Platform } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+@@ -137,13 +138,15 @@ export default function KpiRuleScreen({ navigation, route }: any) {
+   return (
+     <SafeAreaView style={styles.container}>
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+-      <View style={styles.headerRow}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+-          <ArrowLeft size={22} color={T.textPrimary} strokeWidth={2.2} />
+-        </TouchableOpacity>
+-        <Text style={styles.headerTitle}>Правило расчёта</Text>
+-        <View style={{ width: 44 }} />
+-      </View>
++      <LinenHeader>
++        <View style={[styles.headerRow, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, linen.icon]}>
++            <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
++          </TouchableOpacity>
++          <Text style={[styles.headerTitle, linen.text]}>Правило расчёта</Text>
++          <View style={{ width: 44 }} />
++        </View>
++      </LinenHeader>
+       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+         <Text style={styles.target}>{kpiTitle(t)}</Text>
+         <Text style={styles.muted}>{t.product_name}</Text>
+diff --git a/mobile/src/screens/crm/KpiScreen.tsx b/mobile/src/screens/crm/KpiScreen.tsx
+index bc9d217..7ec4d88 100644
+--- a/mobile/src/screens/crm/KpiScreen.tsx
++++ b/mobile/src/screens/crm/KpiScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+ import {
+   View, Text, ScrollView, TouchableOpacity, TextInput,
+@@ -139,22 +140,24 @@ export default function KpiScreen({ navigation }: any) {
+         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={T.accent} />}
+       >
+         {/* Header */}
+-        <View style={styles.header}>
+-          <View style={{ flex: 1 }}>
+-            <Text style={styles.title}>СТАТИСТИКА</Text>
+-            <Text style={styles.subtitle}>
+-              {currentUser ? `${currentUser.display_name || currentUser.username}` : 'Продажи и динамика'}
+-            </Text>
++        <LinenHeader tab>
++          <View style={[styles.header, linen.row]}>
++            <View style={{ flex: 1 }}>
++              <Text style={[styles.title, linen.title]}>СТАТИСТИКА</Text>
++              <Text style={[styles.subtitle, linen.subtitle]}>
++                {currentUser ? `${currentUser.display_name || currentUser.username}` : 'Продажи и динамика'}
++              </Text>
++            </View>
++            <HeaderBell color="#FFFFFF" style={[styles.profileBtn, linen.icon, { marginRight: 6 }]} />
++            <TouchableOpacity
++              style={[styles.profileBtn, linen.icon]}
++              onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
++              activeOpacity={0.7}
++            >
++              <UserRound size={20} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
+           </View>
+-          <HeaderBell style={[styles.profileBtn, { marginRight: 10 }]} />
+-          <TouchableOpacity
+-            style={styles.profileBtn}
+-            onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
+-            activeOpacity={0.7}
+-          >
+-            <UserRound size={20} color={T.accent} strokeWidth={2} />
+-          </TouchableOpacity>
+-        </View>
++        </LinenHeader>
+ 
+         {/* Продажи за месяц (квадратики из отчёта) и KPI */}
+         {currentUser?.id ? <KpiMonthBlock userId={Number(currentUser.id)} self me={currentUser} navigation={navigation} /> : null}
+diff --git a/mobile/src/screens/crm/NoteEditorScreen.tsx b/mobile/src/screens/crm/NoteEditorScreen.tsx
+index d64b539..323ca50 100644
+--- a/mobile/src/screens/crm/NoteEditorScreen.tsx
++++ b/mobile/src/screens/crm/NoteEditorScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useEffect, useRef } from 'react';
+ import {
+   View,
+@@ -386,43 +387,45 @@ export default function NoteEditorScreen({ route, navigation }: any) {
+         keyboardVerticalOffset={0}
+       >
+         {/* Header row */}
+-        <View style={styles.headerRow}>
+-          <TouchableOpacity onPress={handleBack} style={styles.backBtn} activeOpacity={0.85} accessibilityLabel="Назад">
+-            <ArrowLeft size={22} color={T.textPrimary} strokeWidth={2.2} />
+-          </TouchableOpacity>
+-
+-          <View style={styles.headerCenter}>
+-            {busyAction ? (
+-              <ActivityIndicator size="small" color={T.accent} />
+-            ) : (
+-              isEditing && hasChanges() && <View style={styles.unsavedDot} />
+-            )}
+-          </View>
++        <LinenHeader>
++          <View style={[styles.headerRow, linen.row]}>
++            <TouchableOpacity onPress={handleBack} style={[styles.backBtn, linen.icon]} activeOpacity={0.85} accessibilityLabel="Назад">
++              <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
++            </TouchableOpacity>
++
++            <View style={styles.headerCenter}>
++              {busyAction ? (
++                <ActivityIndicator size="small" color="#FFFFFF" />
++              ) : (
++                isEditing && hasChanges() && <View style={styles.unsavedDot} />
++              )}
++            </View>
+ 
+-          <TouchableOpacity
+-            onPress={toggleFavorite}
+-            activeOpacity={0.85}
+-            style={[styles.iconBtn, isFavorite && styles.iconBtnActiveFav]}
+-            accessibilityLabel="Избранное"
+-          >
+-            <Star
+-              size={20}
+-              color={isFavorite ? T.onAccent : T.warning}
+-              fill={isFavorite ? T.onAccent : T.warning}
+-              strokeWidth={2.2}
+-            />
+-          </TouchableOpacity>
+-
+-          <TouchableOpacity
+-            onPress={() => setMenuOpen(true)}
+-            activeOpacity={0.85}
+-            style={[styles.iconBtn, { marginLeft: 10 }, !canAct && { opacity: 0.4 }]}
+-            disabled={!canAct}
+-            accessibilityLabel="Действия с заметкой"
+-          >
+-            <MoreVertical size={20} color={T.textPrimary} strokeWidth={2.2} />
+-          </TouchableOpacity>
+-        </View>
++            <TouchableOpacity
++              onPress={toggleFavorite}
++              activeOpacity={0.85}
++              style={[styles.iconBtn, isFavorite && styles.iconBtnActiveFav]}
++              accessibilityLabel="Избранное"
++            >
++              <Star
++                size={20}
++                color={isFavorite ? T.onAccent : T.warning}
++                fill={isFavorite ? T.onAccent : T.warning}
++                strokeWidth={2.2}
++              />
++            </TouchableOpacity>
++
++            <TouchableOpacity
++              onPress={() => setMenuOpen(true)}
++              activeOpacity={0.85}
++              style={[styles.iconBtn, { marginLeft: 10 }, !canAct && { opacity: 0.4 }]}
++              disabled={!canAct}
++              accessibilityLabel="Действия с заметкой"
++            >
++              <MoreVertical size={20} color="#FFFFFF" strokeWidth={2.2} />
++            </TouchableOpacity>
++          </View>
++        </LinenHeader>
+ 
+         {/* Big premium title */}
+         <View style={styles.heroHeader}>
+diff --git a/mobile/src/screens/crm/NotesScreen.tsx b/mobile/src/screens/crm/NotesScreen.tsx
+index f07965d..fe6e7fd 100644
+--- a/mobile/src/screens/crm/NotesScreen.tsx
++++ b/mobile/src/screens/crm/NotesScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useCallback, useMemo, useRef } from 'react';
+ import {
+   View,
+@@ -255,22 +256,24 @@ export default function NotesScreen({ navigation }: any) {
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+ 
+       {/* Header */}
+-      <View style={styles.header}>
+-        <View style={{ flex: 1 }}>
+-          <Text style={styles.title}>ЗАМЕТКИ</Text>
+-          <Text style={styles.subtitle}>
+-            {formatDate(selectedDate)}
+-          </Text>
++      <LinenHeader tab>
++        <View style={[styles.header, linen.row]}>
++          <View style={{ flex: 1 }}>
++            <Text style={[styles.title, linen.title]}>ЗАМЕТКИ</Text>
++            <Text style={[styles.subtitle, linen.subtitle]}>
++              {formatDate(selectedDate)}
++            </Text>
++          </View>
++          <HeaderBell color="#FFFFFF" style={[styles.profileBtn, linen.icon, { marginRight: 6 }]} />
++          <TouchableOpacity
++            style={[styles.profileBtn, linen.icon]}
++            onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
++            activeOpacity={0.7}
++          >
++            <UserRound size={20} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
+         </View>
+-        <HeaderBell style={[styles.profileBtn, { marginRight: 10 }]} />
+-        <TouchableOpacity
+-          style={styles.profileBtn}
+-          onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
+-          activeOpacity={0.7}
+-        >
+-          <UserRound size={20} color={T.accent} strokeWidth={2} />
+-        </TouchableOpacity>
+-      </View>
++      </LinenHeader>
+ 
+       {/* Список под календарём: календарь лежит поверх и сворачивается прокруткой */}
+       <View style={styles.listArea} onLayout={(e: LayoutChangeEvent) => setViewportH(e.nativeEvent.layout.height)}>
+diff --git a/mobile/src/screens/crm/TaskDetailScreen.tsx b/mobile/src/screens/crm/TaskDetailScreen.tsx
+index 2320c43..d9c83d4 100644
+--- a/mobile/src/screens/crm/TaskDetailScreen.tsx
++++ b/mobile/src/screens/crm/TaskDetailScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useEffect, useRef, useCallback } from 'react';
+ import {
+   View,
+@@ -573,22 +574,24 @@ export default function TaskDetailScreen({ navigation }: any) {
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
+ 
+       {/* ===== HEADER ===== */}
+-      <View style={styles.header}>
+-        <TouchableOpacity
+-          onPress={() => navigation.goBack()}
+-          style={styles.headerBackBtn}
+-          activeOpacity={0.7}
+-        >
+-          <ChevronLeft size={24} color={T.textPrimary} strokeWidth={2} />
+-        </TouchableOpacity>
+-        <View style={styles.headerCenter}>
+-          <Text style={styles.headerLabel}>{request ? 'ЗАПРОС' : 'ДЕТАЛИ ЗАДАЧИ'}</Text>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity
++            onPress={() => navigation.goBack()}
++            style={[styles.headerBackBtn, linen.icon]}
++            activeOpacity={0.7}
++          >
++            <ChevronLeft size={24} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
++          <View style={styles.headerCenter}>
++            <Text style={[styles.headerLabel, linen.text]}>{request ? 'ЗАПРОС' : 'ДЕТАЛИ ЗАДАЧИ'}</Text>
++          </View>
++          {/* ⋯ — у всех участников: отправить в чат, ссылка; у создателя ещё правка и архив. */}
++          <TouchableOpacity onPress={() => setShowMenu(true)} style={[styles.headerBackBtn, linen.icon]} activeOpacity={0.7} accessibilityLabel="Действия с задачей">
++            <MoreHorizontal size={22} color="#FFFFFF" strokeWidth={2} />
++          </TouchableOpacity>
+         </View>
+-        {/* ⋯ — у всех участников: отправить в чат, ссылка; у создателя ещё правка и архив. */}
+-        <TouchableOpacity onPress={() => setShowMenu(true)} style={styles.headerBackBtn} activeOpacity={0.7} accessibilityLabel="Действия с задачей">
+-          <MoreHorizontal size={22} color={T.textPrimary} strokeWidth={2} />
+-        </TouchableOpacity>
+-      </View>
++      </LinenHeader>
+ 
+       <KeyboardAvoidingView
+         style={{ flex: 1 }}
+diff --git a/mobile/src/screens/crm/TasksScreen.tsx b/mobile/src/screens/crm/TasksScreen.tsx
+index ae0d8c9..8cd947b 100644
+--- a/mobile/src/screens/crm/TasksScreen.tsx
++++ b/mobile/src/screens/crm/TasksScreen.tsx
+@@ -1,3 +1,5 @@
++import { LinenHeader } from '../../components/ui/LinenHeader';
++import { Deadline } from '../../components/ui/Deadline';
+ import React, { useState, useMemo, useCallback } from 'react';
+ import {
+   View,
+@@ -14,8 +16,8 @@ import Modal from '../../components/ui/AppModal';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ import { useFocusEffect } from '@react-navigation/native';
+ import {
+-  Search, SlidersHorizontal, X, Plus, Flag, CalendarDays, Users,
+-  ChevronRight, List, CalendarRange, ArrowDownUp, UserRound, Monitor, Wrench, Eye
++  Search, SlidersHorizontal, X, Plus, Flag, Paperclip, MessageSquare, Users,
++  List, CalendarRange, ArrowDownUp, Monitor, Wrench, Eye
+ } from 'lucide-react-native';
+ import TaskCalendar from '../../components/tasks/TaskCalendar';
+ import { api, Task } from '../../services/api';
+@@ -95,23 +97,15 @@ const PRIORITY_CONFIG: Record<string, { color: string; label: string }> = {
+ function stageDeadline(task: Task): { label: string; iso: string | null } {
+   const final = task.executor_deadline || task.hard_deadline;
+   const cur = task.current_deadline || null;
+-  if (cur && final && new Date(cur).getTime() !== new Date(final).getTime()) {
++  if (cur && (!final || new Date(cur).getTime() !== new Date(final).getTime())) {
+     return { label: task.status_new === 'on_review' ? 'проверить до' : 'сдать до', iso: cur };
+   }
+   return { label: '', iso: final };
+ }
+ 
+-const fmtDeadline = (iso: string | null) => {
+-  if (!iso) return 'Без срока';
+-  try {
+-    return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+-  } catch {
+-    return 'Без срока';
+-  }
+-};
+-
+ export default function TasksScreen({ navigation }: any) {
+   const [tasks, setTasks] = useState<Task[]>([]);
++  const [monogram, setMonogram] = useState('');
+   const [meId, setMeId] = useState<number | null>(null);
+   const [loading, setLoading] = useState(true);
+   const [refreshing, setRefreshing] = useState(false);
+@@ -135,6 +129,7 @@ export default function TasksScreen({ navigation }: any) {
+         api.getTasks({ include_archived: true }),
+       ]);
+       setMeId(me.id);
++      setMonogram(initials(me.display_name || me.username));
+       setIsManager(me.is_director || me.has_subordinates);
+       setTasks(list);
+       if (me.is_director || me.has_subordinates) {
+@@ -153,7 +148,7 @@ export default function TasksScreen({ navigation }: any) {
+ 
+   useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
+ 
+-  const filteredTasks = useMemo(() => {
++  const scopedTasks = useMemo(() => {
+     let list = activeFilter === 'team' ? [...teamTasks] : [...tasks];
+     const q = searchQuery.trim().toLowerCase();
+     if (q) {
+@@ -192,7 +187,6 @@ export default function TasksScreen({ navigation }: any) {
+         list = list.filter((t) => t.status_new !== 'archived');
+         break;
+     }
+-    if (kindFilter !== 'all') list = list.filter((t) => (t.kind || 'task') === kindFilter);
+     const prio: Record<string, number> = { red: 0, yellow: 1, green: 2 };
+     const dl = (t: Task) => {
+       const iso = t.current_deadline || t.executor_deadline || t.hard_deadline;
+@@ -215,10 +209,17 @@ export default function TasksScreen({ navigation }: any) {
+       return dA - dB;
+     });
+     return list;
+-  }, [tasks, teamTasks, searchQuery, activeFilter, kindFilter, sortBy, meId]);
++  }, [tasks, teamTasks, searchQuery, activeFilter, sortBy, meId]);
++  const filteredTasks = useMemo(() => kindFilter === 'all' ? scopedTasks :
++    scopedTasks.filter(t => (t.kind || 'task') === kindFilter), [scopedTasks, kindFilter]);
+ 
+   /** Запросы ко мне, за которые ещё никто не взялся. */
+-  const newRequests = useMemo(() => tasks.filter((t) => isRequest(t) && t.is_assignee && t.status_new === 'new').length, [tasks]);
++  const newRequests = useMemo(() => scopedTasks.filter((t) => isRequest(t) && t.is_assignee && t.status_new === 'new').length, [scopedTasks]);
++
++  const counts = useMemo(() => {
++    const requests = scopedTasks.filter(isRequest).length;
++    return { all: scopedTasks.length, task: scopedTasks.length - requests, request: requests };
++  }, [scopedTasks]);
+ 
+   const renderTaskCard = (task: Task) => {
+     const request = isRequest(task);
+@@ -232,32 +233,20 @@ export default function TasksScreen({ navigation }: any) {
+         style={[styles.taskCard, request && styles.requestCard]}
+       >
+         {request && <View style={styles.requestStripe} />}
++        <View style={{flex:1,minWidth:0,gap:7}}>
+         <View style={styles.taskHeader}>
+           <View style={styles.priorityRow}>
+-            {request ? (
+-              <RequestBadge />
+-            ) : (
+-              <>
+-                <Flag size={16} color={priority.color} strokeWidth={2} />
+-                <Text style={[styles.priorityLabel, { color: priority.color }]}>{priority.label}</Text>
+-              </>
+-            )}
+-            {task.is_overdue && <Text style={styles.overdueTag}>{isRequest(task) ? 'просрочен' : 'просрочена'}</Text>}
+-            {task.archived_as === 'deleted' && <Text style={styles.deletedTag}>удалена</Text>}
+-          </View>
+-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+-            <RoleIcons task={task} />
+-            <ChevronRight size={18} color={T.textMuted} strokeWidth={2} />
++            {request ? <RequestBadge /> : <>
++              <Flag size={14} color={priority.color} strokeWidth={2} />
++              <Text style={[styles.priorityLabel, { color: priority.color }]}>{priority.label}</Text>
++            </>}
++            <StatusSegments status={task.status_new} kind={task.kind} />
+           </View>
++          <RoleIcons task={task} />
+         </View>
++        {task.archived_as === 'deleted' && <Text style={styles.deletedTag}>удалена</Text>}
+         <Text style={styles.taskTitle} numberOfLines={2}>{task.title}</Text>
+         {request && <Text style={styles.requestFrom} numberOfLines={1}>{requestLine(task)}</Text>}
+-        <View style={styles.progressRow}>
+-          <StatusPill status={task.status_new} overdue={task.is_overdue} kind={task.kind} />
+-          <View style={styles.segmentsWrap}>
+-            <StatusSegments status={task.status_new} kind={task.kind} />
+-          </View>
+-        </View>
+         {task.description ? (
+           <Text style={styles.taskDescription} numberOfLines={2}>{task.description}</Text>
+         ) : null}
+@@ -277,6 +266,9 @@ export default function TasksScreen({ navigation }: any) {
+                     <Text style={styles.avatarText}>{initials(a.display_name || a.username)}</Text>
+                   </View>
+                 ))}
++                {assignees.length === 1 && <Text style={styles.person} numberOfLines={1}>
++                  {(assignees[0].display_name || assignees[0].username).split(' ')[0]}
++                </Text>}
+                 {assignees.length > 3 && (
+                   <View style={[styles.avatar, styles.avatarMore, { marginLeft: -8, zIndex: 0 }]}>
+                     <Text style={styles.avatarMoreText}>+{assignees.length - 3}</Text>
+@@ -292,45 +284,46 @@ export default function TasksScreen({ navigation }: any) {
+                 <Text style={styles.metaChipText}>{task.watchers_count}</Text>
+               </View>
+             )}
++            {!!task.comments_count && <View style={styles.metaChip} accessibilityLabel={'Комментариев: '+task.comments_count}>
++              <MessageSquare size={13} color={T.textSecondary}/><Text style={styles.metaChipText}>{task.comments_count}</Text></View>}
++            {!!task.files_count && <View style={styles.metaChip} accessibilityLabel={'Файлов: '+task.files_count}>
++              <Paperclip size={13} color={T.textSecondary}/><Text style={styles.metaChipText}>{task.files_count}</Text></View>}
+           </View>
+-          <View style={[styles.dueChip, task.is_overdue && styles.dueChipLate]}>
+-            <CalendarDays size={13} color={task.is_overdue ? T.danger : T.textSecondary} strokeWidth={2} />
+-            <Text style={[styles.dueText, task.is_overdue && styles.dueTextLate]} numberOfLines={1}>
+-              {due.label ? `${due.label} ` : ''}
+-              {fmtDeadline(due.iso)}
+-            </Text>
+-          </View>
++          <StatusPill status={task.status_new} overdue={task.is_overdue} kind={task.kind} />
+         </View>
++        </View>
++        <Deadline value={due.iso} label={due.label} color={task.is_overdue ? T.danger : T.textPrimary} line={T.border} />
+       </TouchableOpacity>
+     );
+   };
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top']}>
++      <LinenHeader tab>
+       <View style={styles.header}>
+-        <Text style={styles.title}>ЗАДАЧИ</Text>
+-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
++        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>ЗАДАЧИ</Text>
++        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+           <View style={styles.viewSwitch}>
+             <TouchableOpacity
+-              onPress={() => setViewMode('list')}
++              accessibilityLabel="Список" onPress={() => setViewMode('list')}
+               style={[styles.viewSwitchBtn, viewMode === 'list' && styles.viewSwitchBtnActive]}
+             >
+-              <List size={18} color={viewMode === 'list' ? T.onAccent : T.textSecondary} strokeWidth={2} />
++              <List size={18} color={viewMode === 'list' ? T.accent : '#FFFFFF'} strokeWidth={2} />
+             </TouchableOpacity>
+             <TouchableOpacity
+-              onPress={() => setViewMode('calendar')}
++              accessibilityLabel="Календарь" onPress={() => setViewMode('calendar')}
+               style={[styles.viewSwitchBtn, viewMode === 'calendar' && styles.viewSwitchBtnActive]}
+             >
+-              <CalendarRange size={18} color={viewMode === 'calendar' ? T.onAccent : T.textSecondary} strokeWidth={2} />
++              <CalendarRange size={18} color={viewMode === 'calendar' ? T.accent : '#FFFFFF'} strokeWidth={2} />
+             </TouchableOpacity>
+           </View>
+-          <HeaderBell style={[styles.profileBtn]} />
++          <HeaderBell color="#FFF" style={[styles.profileBtn, {backgroundColor:'rgba(0,20,20,.29)'}]} />
+           <TouchableOpacity
+-            style={styles.profileBtn}
++            style={styles.profileBtn} accessibilityLabel="Профиль"
+             onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
+             activeOpacity={0.7}
+           >
+-            <UserRound size={20} color={T.accent} strokeWidth={2} />
++            <Text style={{color:'#0A4933',fontWeight:'800',fontSize:14}}>{monogram}</Text>
+           </TouchableOpacity>
+         </View>
+       </View>
+@@ -340,7 +333,7 @@ export default function TasksScreen({ navigation }: any) {
+           <Search size={20} color={T.textSecondary} strokeWidth={2} />
+           <TextInput
+             style={styles.searchInput}
+-            placeholder="Поиск задач..."
++            placeholder="Поиск задач"
+             placeholderTextColor={T.textMuted}
+             value={searchQuery}
+             onChangeText={setSearchQuery}
+@@ -362,10 +355,11 @@ export default function TasksScreen({ navigation }: any) {
+           const on = kindFilter === k.id;
+           return (
+             <TouchableOpacity key={k.id} onPress={() => setKindFilter(k.id)} activeOpacity={0.8} style={[styles.kind, on && styles.kindOn]}>
+-              <Text style={[styles.kindText, on && styles.kindTextOn, on && k.id === 'request' && { color: T.violet }]}>{k.label}</Text>
++              <Text style={[styles.kindText, on && styles.kindTextOn]}>{k.label}</Text>
++              {(k.id !== 'request' || !newRequests) && <Text style={{fontWeight:'700',fontSize:11,color:on?'#125439':'#FFFFFF'}}>{counts[k.id]}</Text>}
+               {k.id === 'request' && newRequests > 0 && (
+-                <View style={styles.kindBadge}>
+-                  <Text style={styles.kindBadgeText}>{newRequests}</Text>
++                <View style={styles.kindBadge} accessibilityLabel={'Запросов: '+counts.request+', новых: '+newRequests}>
++                  <Text style={styles.kindBadgeText}>{counts.request}</Text>
+                 </View>
+               )}
+             </TouchableOpacity>
+@@ -406,6 +400,8 @@ export default function TasksScreen({ navigation }: any) {
+         )}
+       </View>
+ 
++      </LinenHeader>
++
+       {error ? (
+         <TouchableOpacity onPress={() => { setLoading(true); loadData(); }} style={styles.errorBox}>
+           <Text style={styles.errorText}>{error} · Повторить</Text>
+@@ -502,82 +498,64 @@ export default function TasksScreen({ navigation }: any) {
+ }
+ 
+ const styles = themed(() => ({
+-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, marginBottom: 10 },
+-  segmentsWrap: { flex: 1, alignItems: 'flex-end' },
+-  overdueTag: { marginLeft: 6, fontSize: 11, fontWeight: '700', color: T.danger },
++  person:{fontSize:12.5, color:T.textPrimary,fontWeight:'600',marginLeft:4,maxWidth:78},
+   deletedTag: { marginLeft: 6, fontSize: 11, fontWeight: '700', color: T.textSecondary },
+   errorBox: { marginHorizontal: 20, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: T.dangerSoft },
+   errorText: { color: T.danger, fontSize: 13, fontWeight: '600' },
+   container: { flex: 1, backgroundColor: T.background },
+   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
+-  title: { fontFamily: Platform.OS === 'ios' ? 'Bebas Neue' : 'sans-serif-condensed', fontSize: 40, fontWeight: '900', color: T.textPrimary, letterSpacing: -0.5, lineHeight: 44 },
+-  viewSwitch: { flexDirection: 'row', backgroundColor: T.card, borderRadius: 12, padding: 3, shadowColor: T.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
+-  viewSwitchBtn: { width: 36, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+-  viewSwitchBtnActive: { backgroundColor: T.accent },
+-  profileBtn: {
+-    width: 40,
+-    height: 40,
+-    borderRadius: 20,
+-    backgroundColor: T.card,
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    shadowColor: T.shadow,
+-    shadowOffset: { width: 0, height: 2 },
+-    shadowOpacity: 0.04,
+-    shadowRadius: 8,
+-    elevation: 2,
+-  },
+-  searchContainer: { paddingHorizontal: 24, marginBottom: 16 },
+-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: T.card, borderRadius: 18, paddingHorizontal: 16, height: 48, shadowColor: T.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 24, elevation: 4 },
++  header: { flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingTop:10,paddingBottom:8 },
++  title: { fontFamily:Platform.OS==='ios'?'System':'sans-serif-condensed',fontSize:30,fontWeight:'900',color:'#FFFFFF',letterSpacing:-.6,flex:1,marginRight:5 },
++  viewSwitch: { flexDirection:'row',backgroundColor:'rgba(0,20,20,.32)',borderRadius:22,padding:3 },
++  viewSwitchBtn: { width:36,height:32,borderRadius:18,alignItems:'center',justifyContent:'center' },
++  viewSwitchBtnActive: { backgroundColor:T.card },
++  profileBtn: { width:37,height:37,borderRadius:19,backgroundColor:'#DDF8EB',alignItems:'center',justifyContent:'center' },
++  searchContainer: { paddingHorizontal:14,marginBottom:9 },
++  searchBar: { flexDirection:'row',alignItems:'center',backgroundColor:T.card,borderRadius:14,paddingHorizontal:12,height:44 },
+   searchInput: { flex: 1, fontSize: 16, color: T.textPrimary, marginLeft: 12, fontWeight: '500', padding: 0 },
+   clearBtn: { padding: 4 },
+-  filtersWrap: { height: 40, marginBottom: 8 },
++  filtersWrap: { height:40,marginBottom:10 },
+   filtersContainer: { flexGrow: 1 },
+-  filtersContent: { paddingHorizontal: 24, gap: 8, alignItems: 'center' },
+-  filterChip: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: T.card, justifyContent: 'center', alignItems: 'center', shadowColor: T.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
+-  filterChipActive: { backgroundColor: T.accent },
+-  filterChipText: { fontSize: 13, fontWeight: '600', color: T.textSecondary },
+-  filterChipTextActive: { color: T.onAccent },
++  filtersContent: { paddingHorizontal:14,gap:5,alignItems:'center' },
++  filterChip: { minHeight:32,paddingHorizontal:10,borderRadius:18,backgroundColor:'rgba(255,255,255,0.15)',justifyContent:'center',alignItems:'center' },
++  filterChipActive: { backgroundColor:'#DDF8EB' },
++  filterChipText: { fontSize:12.5,fontWeight:'600',color:'#FFFFFF' },
++  filterChipTextActive: { color:'#073E2D' },
+   fadeWrap: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
+-  fadeStep: { width: 8, height: '100%', backgroundColor: T.background },
+-  listContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 120, gap: 16 },
++  fadeStep: { width:7,height:'100%',backgroundColor:'#062F29' },
++  listContent: { paddingHorizontal:16,paddingTop:2,paddingBottom:110,gap:10 },
+   emptyBlock: { alignItems: 'center', paddingTop: 64 },
+   emptyTitle: { fontSize: 16, fontWeight: '600', color: T.textPrimary, marginTop: 16 },
+   emptySubtitle: { fontSize: 13, color: T.textSecondary, marginTop: 4 },
+-  taskCard: { backgroundColor: T.card, borderRadius: 22, padding: 20, shadowColor: T.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 24, elevation: 4 },
++  taskCard: { backgroundColor:T.card,borderRadius:19,borderWidth:1,borderColor:T.border,paddingHorizontal:14,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:10 },
+   // Запрос: фиолетовая полоска слева и лёгкая обводка — сразу видно, что это не задача.
+   requestCard: { borderWidth: 1.5, borderColor: withAlpha(T.violet, 0.3), overflow: 'hidden' },
+   requestStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: T.violet },
+-  requestFrom: { fontSize: 13, fontWeight: '700', color: T.violet, marginTop: -4, marginBottom: 6 },
+-  kinds: { flexDirection: 'row', gap: 4, marginHorizontal: 24, marginBottom: 10, padding: 3, borderRadius: 14, backgroundColor: T.inputBg },
+-  kind: { flex: 1, height: 34, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+-  kindOn: { backgroundColor: T.card, shadowColor: T.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 },
+-  kindText: { fontSize: 13.5, fontWeight: '700', color: T.textSecondary },
+-  kindTextOn: { color: T.textPrimary },
++  requestFrom: { fontSize:13,fontWeight:'600',color:T.violet },
++  kinds: { flexDirection:'row',marginHorizontal:14,marginBottom:6,padding:3,borderRadius:14,backgroundColor:'rgba(0,20,20,.4)' },
++  kind: { flex:1,minHeight:34,borderRadius:11,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4 },
++  kindOn: { backgroundColor:'#FFFFFF' },
++  kindText: { fontSize:13,fontWeight:'700',color:'#FFFFFF',flexShrink:1 },
++  kindTextOn: { color:'#0B503B' },
+   kindBadge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: T.violet, alignItems: 'center', justifyContent: 'center' },
+   kindBadgeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+-  taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+-  priorityRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+-  priorityLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+-  taskTitle: { fontSize: 18, fontWeight: '700', color: T.textPrimary, marginBottom: 8, lineHeight: 24 },
+-  taskDescription: { fontSize: 14, color: T.textSecondary, lineHeight: 20, marginBottom: 16, fontWeight: '500' },
+-  taskFooter: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: T.border, gap: 10 },
+-  peopleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, overflow: 'hidden' },
++  taskHeader: { flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6 },
++  priorityRow: { flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap' },
++  priorityLabel: { fontSize:12.5,fontWeight:'600' },
++  taskTitle: { fontSize:18,fontWeight:'700',color:T.textPrimary,lineHeight:22,letterSpacing:-.35 },
++  taskDescription: { fontSize:13,color:T.textSecondary,lineHeight:18 },
++  taskFooter: { flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',paddingTop:8,borderTopWidth:1,borderTopColor:T.border,gap:6 },
++  peopleRow: { flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6 },
+   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+   metaChipText: { fontSize: 13, color: T.textSecondary, fontWeight: '600' },
+-  dueChip: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, maxWidth: '62%', paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: T.inputBg },
+-  dueChipLate: { backgroundColor: T.dangerSoft },
+-  dueText: { fontSize: 12, color: T.textSecondary, fontWeight: '600', flexShrink: 1 },
+-  dueTextLate: { color: T.danger, fontWeight: '700' },
+   avatarsStack: { flexDirection: 'row', alignItems: 'center' },
+-  avatar: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: T.card },
++  avatar: { width:25,height:25,borderRadius:13,justifyContent:'center',alignItems:'center',borderWidth:1,borderColor:T.card },
+   avatarText: { fontSize: 10, fontWeight: '700', color: T.onAccent },
+   avatarMore: { backgroundColor: T.surfaceActive },
+   avatarMoreText: { fontSize: 10, fontWeight: '600', color: T.textSecondary },
+   noAssignees: { fontSize: 12, color: T.textMuted, fontStyle: 'italic' },
+   calendarWrap: { flex: 1, marginTop: 8 },
+-  fab: { position: 'absolute', right: 24, bottom: 24, width: 56, height: 56, borderRadius: 18, backgroundColor: T.accent, justifyContent: 'center', alignItems: 'center', shadowColor: T.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }
++  fab: { position: 'absolute', right: 23, bottom: 13, width: 52, height: 52, borderRadius: 18, backgroundColor: T.accent, justifyContent: 'center', alignItems: 'center', shadowColor: T.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }
+ }));
+ 
+ const sortStyles = themed(() => ({
+diff --git a/mobile/src/screens/knowledge/KnowledgeDocumentsScreen.tsx b/mobile/src/screens/knowledge/KnowledgeDocumentsScreen.tsx
+index f364efe..3d8cd31 100644
+--- a/mobile/src/screens/knowledge/KnowledgeDocumentsScreen.tsx
++++ b/mobile/src/screens/knowledge/KnowledgeDocumentsScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useCallback, useEffect, useMemo, useState } from 'react';
+ import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, Alert, RefreshControl, TextInput, KeyboardAvoidingView, Pressable, ScrollView } from 'react-native';
+ import Modal from '../../components/ui/AppModal';
+@@ -116,21 +117,23 @@ export default function KnowledgeDocumentsScreen({ navigation }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.root} edges={['top']}>
+-      <View style={styles.header}>
+-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Назад">
+-          <ChevronLeft size={26} color={T.textPrimary} />
+-        </TouchableOpacity>
+-        <View style={{ flex: 1 }}>
+-          <Text style={styles.title}>Документы</Text>
+-          {docs ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+-        </View>
+-        {admin ? (
+-          <TouchableOpacity style={styles.uploadBtn} onPress={() => setUploadOpen(true)} activeOpacity={0.85}>
+-            <Upload size={17} color={T.onAccent} />
+-            <Text style={styles.uploadText}>Загрузить</Text>
++      <LinenHeader>
++        <View style={[styles.header, linen.row]}>
++          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, linen.icon]} accessibilityLabel="Назад">
++            <ChevronLeft size={26} color="#FFFFFF" />
+           </TouchableOpacity>
+-        ) : null}
+-      </View>
++          <View style={{ flex: 1 }}>
++            <Text style={[styles.title, linen.text]}>Документы</Text>
++            {docs ? <Text style={[styles.subtitle, linen.subtitle]}>{subtitle}</Text> : null}
++          </View>
++          {admin ? (
++            <TouchableOpacity style={styles.uploadBtn} onPress={() => setUploadOpen(true)} activeOpacity={0.85}>
++              <Upload size={17} color={T.onAccent} />
++              <Text style={styles.uploadText}>Загрузить</Text>
++            </TouchableOpacity>
++          ) : null}
++        </View>
++      </LinenHeader>
+ 
+       {total > 0 ? (
+         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>
+diff --git a/mobile/src/screens/knowledge/KnowledgeScreen.tsx b/mobile/src/screens/knowledge/KnowledgeScreen.tsx
+index 03c3503..99e8794 100644
+--- a/mobile/src/screens/knowledge/KnowledgeScreen.tsx
++++ b/mobile/src/screens/knowledge/KnowledgeScreen.tsx
+@@ -1,3 +1,4 @@
++import { LinenHeader, linen } from '../../components/ui/LinenHeader';
+ import React, { useState, useEffect, useRef } from 'react';
+ import {
+   View,
+@@ -240,39 +241,41 @@ export default function KnowledgeScreen({ navigation }: any) {
+         keyboardVerticalOffset={0}
+       >
+         {/* Hero header */}
+-        <View style={styles.heroHeader}>
+-          <View style={{ flex: 1 }}>
+-            <Text style={styles.bigTitle}>БАЗА ЗНАНИЙ</Text>
+-            <View style={styles.subtitleRow}>
+-              <Sparkles size={14} color={T.textSecondary} strokeWidth={2.2} />
+-              <Text style={styles.bigSubtitle}>AI-ассистент компании</Text>
++        <LinenHeader tab>
++          <View style={[styles.heroHeader, linen.row]}>
++            <View style={{ flex: 1 }}>
++              <Text style={[styles.bigTitle, linen.title]}>БАЗА ЗНАНИЙ</Text>
++              <View style={styles.subtitleRow}>
++                <Sparkles size={14} color="#FFFFFF" strokeWidth={2.2} />
++                <Text style={[styles.bigSubtitle, linen.subtitle]}>AI-ассистент компании</Text>
++              </View>
+             </View>
++            <TouchableOpacity
++              style={[styles.profileBtn, linen.icon, { marginRight: 6 }]}
++              onPress={() => setSessionsOpen(true)}
++              activeOpacity={0.7}
++              accessibilityLabel="Диалоги"
++            >
++              <History size={20} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
++            <TouchableOpacity
++              style={[styles.profileBtn, linen.icon, { marginRight: 6 }]}
++              onPress={() => navigation.navigate('KnowledgeDocuments')}
++              activeOpacity={0.7}
++              accessibilityLabel="Документы базы знаний"
++            >
++              <FileStack size={20} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
++            <HeaderBell color="#FFFFFF" style={[styles.profileBtn, linen.icon, { marginRight: 6 }]} />
++            <TouchableOpacity
++              style={[styles.profileBtn, linen.icon]}
++              onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
++              activeOpacity={0.7}
++            >
++              <UserRound size={20} color="#FFFFFF" strokeWidth={2} />
++            </TouchableOpacity>
+           </View>
+-          <TouchableOpacity
+-            style={[styles.profileBtn, { marginRight: 10 }]}
+-            onPress={() => setSessionsOpen(true)}
+-            activeOpacity={0.7}
+-            accessibilityLabel="Диалоги"
+-          >
+-            <History size={20} color={T.accent} strokeWidth={2} />
+-          </TouchableOpacity>
+-          <TouchableOpacity
+-            style={[styles.profileBtn, { marginRight: 10 }]}
+-            onPress={() => navigation.navigate('KnowledgeDocuments')}
+-            activeOpacity={0.7}
+-            accessibilityLabel="Документы базы знаний"
+-          >
+-            <FileStack size={20} color={T.accent} strokeWidth={2} />
+-          </TouchableOpacity>
+-          <HeaderBell style={[styles.profileBtn, { marginRight: 10 }]} />
+-          <TouchableOpacity
+-            style={styles.profileBtn}
+-            onPress={() => navigation.getParent()?.navigate('ChatTab', { screen: 'Profile' })}
+-            activeOpacity={0.7}
+-          >
+-            <UserRound size={20} color={T.accent} strokeWidth={2} />
+-          </TouchableOpacity>
+-        </View>
++        </LinenHeader>
+ 
+         <FlatList
+           ref={flatListRef}
+diff --git a/mobile/src/theme/palettes.ts b/mobile/src/theme/palettes.ts
+index a4a10bf..7c2a486 100644
+--- a/mobile/src/theme/palettes.ts
++++ b/mobile/src/theme/palettes.ts
+@@ -68,7 +68,7 @@ export interface Palette {
+ }
+ 
+ export const PALETTES: Palette[] = [
+-  { id: 'emerald', name: 'Изумруд', light: '#1F7A52', dark: '#3DBB7E' },
++  { id: 'emerald', name: 'Изумруд', light: '#116548', dark: '#3DBB7E' },
+   { id: 'blue', name: 'Небо', light: '#2F80ED', dark: '#5AA6F5' },
+   { id: 'violet', name: 'Аметист', light: '#7357E8', dark: '#A48CFA' },
+   { id: 'teal', name: 'Лагуна', light: '#0F8C96', dark: '#3CC6CF' },
+@@ -105,25 +105,25 @@ export function withAlpha(hex: string, alpha: number): string {
+ // ---------- Сборка палитры ----------
+ 
+ const LIGHT = {
+-  background: '#F6F6F3',
++  background: '#F4F5F1',
+   card: '#FFFFFF',
+-  inputBg: '#F1F2EF',
+-  surfaceActive: '#E7E8E4',
+-  border: '#E6E6E1',
+-  textPrimary: '#141414',
+-  textSecondary: '#62656B',
+-  textMuted: '#9EA1A8',
++  inputBg: '#E9EDE7',
++  surfaceActive: '#E0ECE4',
++  border: '#DFE4DD',
++  textPrimary: '#152922',
++  textSecondary: '#53675C',
++  textMuted: '#65776D',
+ };
+ 
+ const DARK = {
+-  background: '#0F1114',
+-  card: '#1A1D21',
+-  inputBg: '#24282D',
+-  surfaceActive: '#2E3339',
+-  border: '#2C3036',
++  background: '#101715',
++  card: '#18211F',
++  inputBg: '#1E2A27',
++  surfaceActive: '#243730',
++  border: '#32423B',
+   textPrimary: '#ECEEF1',
+   textSecondary: '#A4AAB2',
+-  textMuted: '#6D747D',
++  textMuted: '#99AEA5',
+ };
+ 
+ export function buildColors(paletteId: PaletteId, mode: ThemeMode): PaletteColors {
+@@ -192,7 +192,7 @@ export function buildColors(paletteId: PaletteId, mode: ThemeMode): PaletteColor
+     textPrimary: n.textPrimary,
+     textSecondary: n.textSecondary,
+     textMuted: n.textMuted,
+-    textInverse: '#0F1114',
++    textInverse: '#101715',
+     accent,
+     accentHover: mix(accent, '#FFFFFF', 0.15),
+     accentMuted: mix(accent, n.card, 0.78),

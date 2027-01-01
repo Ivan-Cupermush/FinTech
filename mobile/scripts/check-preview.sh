@@ -35,16 +35,26 @@ adb shell input keyevent 82
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
-adb install dist/offix-preview.apk
+package=ru.offix.preview
+activity=.MainActivity
+marker='offixcrm\.ru'
+apk=dist/offix-preview.apk
+if [[ "${1:-}" == linen ]]; then
+  package=ru.offix.linen
+  activity=com.mesnation.MainActivity
+  marker='Войти'
+  apk=dist/offix-linen.apk
+fi
+adb install "$apk"
 adb logcat -c
-adb shell am start -W -n ru.offix.preview/.MainActivity
+adb shell am start -W -n "$package/$activity"
 for i in {1..18}; do
   sleep 3
   if adb shell uiautomator dump /sdcard/offix.xml >/dev/null 2>&1 &&
     adb exec-out cat /sdcard/offix.xml >"$RUNNER_TEMP/screen.xml" &&
-    grep -q 'offixcrm\.ru' "$RUNNER_TEMP/screen.xml" &&
-    adb shell pidof ru.offix.preview >/dev/null; then
-    echo "Offix Preview rendered the sign-in screen."
+    grep -q "$marker" "$RUNNER_TEMP/screen.xml" &&
+    adb shell pidof "$package" >/dev/null; then
+    echo "$package rendered the sign-in screen."
     exit 0
   fi
 done
