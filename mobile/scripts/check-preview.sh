@@ -49,28 +49,42 @@ adb install "$apk"
 adb logcat -c
 adb shell am start -W -n "$package/$activity"
 screen="$RUNNER_TEMP/screen.xml"
-offline_tapped=0
-for i in {1..18}; do
-  sleep 3
-  adb shell uiautomator dump /sdcard/offix.xml >/dev/null 2>&1 || continue
-  adb exec-out cat /sdcard/offix.xml >"$screen" || continue
-  # The company endpoint may be reachable only from the customer's network.
-  # Exercise the actual offline button, then require the real sign-in screen.
-  if [[ "$package" == ru.offix.linen && "$offline_tapped" == 0 ]] && grep -q 'Всё равно войти' "$screen"; then
-    point=$(python3 - "$screen" <<'PY'
+tap_control() {
+  local point
+  point=$(python3 - "$screen" "$1" "$2" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 for node in ET.parse(sys.argv[1]).iter('node'):
-    if node.get('package') != 'ru.offix.linen':
+    if node.get('package') != sys.argv[2]:
         continue
-    if 'Всё равно войти' not in (node.get('text'), node.get('content-desc')):
+    if sys.argv[3] not in (node.get('resource-id'), node.get('text'), node.get('content-desc')):
         continue
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
     print((x1+x2)//2, (y1+y2)//2)
     break
 PY
 )
-    if [[ "$point" =~ ^([0-9]+)[[:space:]]([0-9]+)$ ]]; then
-      adb shell input tap "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  [[ "$point" =~ ^([0-9]+)[[:space:]]([0-9]+)$ ]] || return 1
+  adb shell input tap "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+}
+
+offline_tapped=0
+for i in {1..18}; do
+  sleep 3
+  adb shell uiautomator dump /sdcard/offix.xml >/dev/null 2>&1 || continue
+  adb exec-out cat /sdcard/offix.xml >"$screen" || continue
+  # Cold boot can leave the Android launcher (Quickstep) dialog above the app.
+  # Only wait for that exact system process. Never dismiss a failure in our app.
+  if grep -q 'android:id/aerr_wait' "$screen" &&
+     adb shell dumpsys window | grep 'mCurrentFocus=.*Application Not Responding: com.android.launcher3}' >/dev/null; then
+    if tap_control android android:id/aerr_wait; then
+      echo 'Waiting for Android launcher after cold boot.'
+      continue
+    fi
+  fi
+  # The company endpoint may be reachable only from the customer's network.
+  # Exercise the actual offline button, then require the real sign-in screen.
+  if [[ "$package" == ru.offix.linen && "$offline_tapped" == 0 ]] && grep -q 'Всё равно войти' "$screen"; then
+    if tap_control "$package" 'Всё равно войти'; then
       echo 'Company endpoint unavailable. Opening the login form offline.'
       offline_tapped=1
     fi
@@ -86,6 +100,7 @@ PY
   fi
 done
 # Native crashes such as a missing JNI binding do not reach ReactNativeJS.
+adb shell dumpsys window | grep mCurrentFocus || true
 adb logcat -d -b crash | grep -E 'Fatal signal|Abort message|libexpo-gl.so' | tail -12 || true
 adb logcat -d -s 'AndroidRuntime:E' 'ReactNativeJS:E' | tail -60
 echo 'The native sign-in screen could not be verified' >&2
