@@ -1,3 +1,4 @@
+import { useMotionAllowed } from '../ui/LinenMotion';
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold, useFonts } from '@expo-google-fonts/onest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
@@ -17,6 +18,7 @@ export default function RootLayout() {
   const [loaded] = useFonts({ Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold });
   const scheme = useColorScheme();
   const p = usePalette();
+  const motion = useMotionAllowed();
   const [client] = useState(
     () =>
       new QueryClient({
@@ -34,6 +36,7 @@ export default function RootLayout() {
             <AvatarProvider>
             <Stack
               screenOptions={{
+                animation: motion ? 'default' : 'none',
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: p.bg },
                 // Шапка — верх того же свечения, что и экран под ней: без плоской полосы и шва.

@@ -1,3 +1,4 @@
+import { LinenTouch } from './LinenMotion';
 import { Deadline } from './Deadline';
 import { Ban, Check, Circle, CircleDot, CornerDownRight, Eye, Flag, HandHelping } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -244,10 +245,10 @@ export function TaskRow({
     const late = task.status !== 'done' && task.status !== 'cancelled' && isOverdue(task, today);
     const tone = late || task.blocker ? p.bad : task.status === 'done' ? p.good : p.accent;
     return (
-      <Pressable onPress={onPress} accessibilityRole="button"
-        style={({pressed})=>({ flexDirection:'row', gap:10, padding:14, backgroundColor:p.surface,
-          borderRadius:22, borderWidth:1, borderColor:request?p.info:p.line, opacity:pressed ? 0.72 : 1 })}>
-        <View style={{flex:1, minWidth:0, gap:6}}>
+      <LinenTouch activeOpacity={0.78} onPress={onPress} accessibilityRole="button"
+        style={{ flexDirection:'row', gap:10, paddingHorizontal:14, paddingVertical:10, backgroundColor:p.surface,
+          borderRadius:22, borderWidth:1, borderColor:request?p.info:p.line }}>
+        <View style={{flex:1, minWidth:0, gap:4}}>
           <View style={{flexDirection:'row', alignItems:'center', flexWrap:'wrap', gap:7}}>
             {request ? <RequestBadge text="Запрос"/> : <Icon size={16} color={tone}/>}
             {meta === undefined && <LightDot view={lightOf(task, today, { critical })} />}
@@ -256,16 +257,16 @@ export function TaskRow({
             </View>}
             <Text variant="caption" style={{color:tone, fontFamily:font.semibold}}>{TASK_STATUS_LABELS[task.status]}</Text>
           </View>
-          <Text style={{fontFamily:font.bold, fontSize:18, lineHeight:22, letterSpacing:-.35}} numberOfLines={3}>{task.title}</Text>
+          <Text style={{fontFamily:font.bold, fontSize:18, lineHeight:21, letterSpacing:-.35}} numberOfLines={3}>{task.title}</Text>
           {!!task.description && <Text variant="small" numberOfLines={2} style={{color:p.ink2}}>{task.description}</Text>}
           {!!sub && <Text variant="caption" numberOfLines={2} style={{color:task.blocker?p.bad:p.ink2}}>{sub}</Text>}
-          {!!task.assignee && <View style={{flexDirection:'row', alignItems:'center', gap:6, paddingTop:7, borderTopWidth:1, borderTopColor:p.line}}>
+          {!!task.assignee && <View style={{flexDirection:'row', alignItems:'center', gap:6, paddingTop:5, borderTopWidth:1, borderTopColor:p.line}}>
             <Avatar name={task.assignee.display_name} id={task.assignee.id} size={24}/>
             <Text numberOfLines={1} variant="caption" style={{flex:1}}>{task.assignee.display_name}</Text>
           </View>}
         </View>
         <Deadline value={task.due_at} color={late?p.bad:p.ink} line={p.line}/>
-      </Pressable>
+      </LinenTouch>
     );
   }
   return (

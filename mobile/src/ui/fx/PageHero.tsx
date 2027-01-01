@@ -18,7 +18,7 @@ export function HeroStats({ stats }: { stats: HeroStat[] }) {
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {stats.map((s) => (
         <Glass key={s.label} radius={18} style={{ flex: 1 }}>
-          <View style={{ paddingVertical: 10, paddingHorizontal: 12 }} accessible accessibilityLabel={`${s.label}: ${s.value}${s.unit ? ` ${s.unit}` : ''}`}>
+          <View style={{ paddingVertical: 8, paddingHorizontal: 10 }} accessible accessibilityLabel={`${s.label}: ${s.value}${s.unit ? ` ${s.unit}` : ''}`}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
               <Odometer value={String(s.value)} style={{ color: heroStatColor(s.tone), fontFamily: font.bold, fontSize: 22 }} />
               {s.unit ? <Text style={{ color: heroStatColor(s.tone), fontFamily: font.semibold, fontSize: 13, marginBottom: 3 }}>{` ${s.unit}`}</Text> : null}
@@ -65,7 +65,7 @@ export function PageHero({
   const showStats = !compact && !!stats?.length;
   return (
     <Hero mark={false} variant={variant}>
-      <View style={{ minHeight: showStats ? 196 : 0, padding: 18, gap: 16, justifyContent: 'space-between' }}>
+      <View style={{ padding: 15, gap: 12, justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
           <View style={{ flex: 1, gap: 6 }}>
             {back && (
@@ -88,7 +88,7 @@ export function PageHero({
             </Text>
             {typeof subtitle === 'string' ? <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{subtitle}</Text> : subtitle}
           </View>
-          {right ?? (artwork[title] && !compact ? <OrbitIcon name={artwork[title]} size={62} /> :
+          {right ?? (artwork[title] && !compact ? <OrbitIcon name={artwork[title]} size={46} /> :
             (Icon && (
               <Glass radius={20} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon size={22} color="#fff" strokeWidth={1.8} />

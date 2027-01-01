@@ -30,6 +30,7 @@ execFileSync('git', ['apply', '--no-index', join(here, 'mobile.patch'), join(her
 const ui = join(project, 'src/components/ui');
 for (const name of ['LinenHeader.tsx', 'LinenDock.tsx']) copyFileSync(join(here, name), join(ui, name));
 const shared = join(here, '../mobile/src');
+copyFileSync(join(shared, 'ui/LinenMotion.tsx'), join(ui, 'LinenMotion.tsx'));
 copyFileSync(join(shared, 'lib/deadline.ts'), join(ui, 'deadlineParts.ts'));
 writeFileSync(
   join(ui, 'Deadline.tsx'),

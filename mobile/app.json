@@ -28,6 +28,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withExpoGL.js",
       "expo-secure-store",
       "expo-font",
       "expo-notifications",

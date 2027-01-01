@@ -1,30 +1,12 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, AppState, Easing, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeContext';
 import { mix } from '../../theme/palettes';
 
-export function useMotionAllowed() {
-  const [allowed, set] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => {
-      live = false;
-      set(!v);
-    });
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => {
-        if (live) set(!v);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-      sub.remove();
-    };
-  }, []);
-  return allowed;
-}
+import { useMotionAllowed } from './LinenMotion';
+export { useMotionAllowed } from './LinenMotion';
 
 // Два слоя света движутся поверх непрозрачной основы. Текст остаётся на месте.
 function Sky({ run }: { run: boolean }) {
@@ -106,7 +88,11 @@ function Sky({ run }: { run: boolean }) {
 }
 
 let lastTabHeight = 0;
-export function LinenHeader({ children, tab = false }: React.PropsWithChildren<{ tab?: boolean }>) {
+export function LinenHeader({
+  children,
+  tab = false,
+  style,
+}: React.PropsWithChildren<{ tab?: boolean; style?: StyleProp<ViewStyle> }>) {
   const focus = useIsFocused();
   const motion = useMotionAllowed();
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -136,7 +122,7 @@ export function LinenHeader({ children, tab = false }: React.PropsWithChildren<{
     return () => transition.stop();
   }, [height, tab, focus, motion, size]);
   return (
-    <Animated.View style={[styles.shell, tab && focus && motion && height > 0 ? { height: size } : null]}>
+    <Animated.View style={[styles.shell, style, tab && focus && motion && height > 0 ? { height: size } : null]}>
       <Sky run={focus && motion && active} />
       <View
         style={{ flexShrink: 0 }}

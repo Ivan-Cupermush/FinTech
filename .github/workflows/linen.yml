@@ -1,10 +1,10 @@
 name: mesNation Linen
 on:
   pull_request:
-    paths: ['linen/**', 'mobile/src/ui/Deadline.tsx', 'mobile/src/lib/deadline.ts', 'mobile/scripts/check-preview.sh', '.github/workflows/linen.yml']
+    paths: ['linen/**', 'mobile/src/ui/Deadline.tsx', 'mobile/src/ui/LinenMotion.tsx', 'mobile/src/lib/deadline.ts', 'mobile/scripts/check-preview.sh', '.github/workflows/linen.yml']
   push:
     branches: [main]
-    paths: ['linen/**', 'mobile/src/ui/Deadline.tsx', 'mobile/src/lib/deadline.ts', 'mobile/scripts/check-preview.sh', '.github/workflows/linen.yml']
+    paths: ['linen/**', 'mobile/src/ui/Deadline.tsx', 'mobile/src/ui/LinenMotion.tsx', 'mobile/src/lib/deadline.ts', 'mobile/scripts/check-preview.sh', '.github/workflows/linen.yml']
   workflow_dispatch:
 
 permissions:
