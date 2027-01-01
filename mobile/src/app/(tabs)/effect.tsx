@@ -73,7 +73,7 @@ function Report({ r }: { r: MetricsReport }) {
   const steps = effectSteps(r, todayIso());
   return (
     <>
-      <Hero>
+      <Hero variant="inbox">
         <View style={{ padding: 18, gap: 14 }}>
           <Text variant="eyebrow" tone="faint">
             Доля целей с улучшением KPI

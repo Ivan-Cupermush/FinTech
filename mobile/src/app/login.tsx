@@ -69,7 +69,7 @@ export default function Login() {
     <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 22, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          <Hero style={{ marginTop: 4 }}>
+          <Hero variant="tasks" style={{ marginTop: 4 }}>
             <View style={{ minHeight: 300, padding: 20, justifyContent: 'space-between', gap: 24 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <LogoMark size={30} />
@@ -85,7 +85,7 @@ export default function Login() {
           </Hero>
           {people.length > 0 && (
             <View style={{ borderRadius: 28, overflow: 'hidden', backgroundColor: '#0a0c2e' }}>
-              <GradientBackdrop variant="hero" />
+              <GradientBackdrop variant="inbox" />
               <View style={{ padding: 8 }}>
                 <Glass radius={22}>
                   <View style={{ padding: 14, gap: 10 }}>

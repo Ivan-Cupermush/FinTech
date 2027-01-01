@@ -77,6 +77,10 @@ PY
     continue
   fi
   if grep -q "$marker" "$screen" && adb shell pidof "$package" >/dev/null; then
+    # GL mounting can trail the first frame. Require the same process to survive it.
+    pid=$(adb shell pidof "$package" | tr -d '\r')
+    sleep 5
+    if [[ -z "$pid" || "$(adb shell pidof "$package" | tr -d '\r')" != "$pid" ]]; then break; fi
     echo "$package rendered the sign-in screen."
     exit 0
   fi

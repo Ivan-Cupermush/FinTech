@@ -23,7 +23,7 @@ export default function Pulse() {
   const critical = d?.risks.filter((r) => r.severity === 'critical').length ?? 0;
   return (
     <Screen refreshing={dash.isRefetching} onRefresh={() => void Promise.all([dash.refetch(), metrics.refetch()])}>
-      <Hero>
+      <Hero variant="inbox">
         <View style={{ minHeight: 260, padding: 18, justifyContent: 'space-between', gap: 18 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text variant="eyebrow" style={{ color: 'rgba(255,255,255,0.72)' }}>
