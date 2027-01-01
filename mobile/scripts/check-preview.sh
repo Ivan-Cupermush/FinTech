@@ -48,12 +48,35 @@ fi
 adb install "$apk"
 adb logcat -c
 adb shell am start -W -n "$package/$activity"
+screen="$RUNNER_TEMP/screen.xml"
+offline_tapped=0
 for i in {1..18}; do
   sleep 3
-  if adb shell uiautomator dump /sdcard/offix.xml >/dev/null 2>&1 &&
-    adb exec-out cat /sdcard/offix.xml >"$RUNNER_TEMP/screen.xml" &&
-    grep -q "$marker" "$RUNNER_TEMP/screen.xml" &&
-    adb shell pidof "$package" >/dev/null; then
+  adb shell uiautomator dump /sdcard/offix.xml >/dev/null 2>&1 || continue
+  adb exec-out cat /sdcard/offix.xml >"$screen" || continue
+  # The company endpoint may be reachable only from the customer's network.
+  # Exercise the actual offline button, then require the real sign-in screen.
+  if [[ "$package" == ru.offix.linen && "$offline_tapped" == 0 ]] && grep -q 'Всё равно войти' "$screen"; then
+    point=$(python3 - "$screen" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter('node'):
+    if node.get('package') != 'ru.offix.linen':
+        continue
+    if 'Всё равно войти' not in (node.get('text'), node.get('content-desc')):
+        continue
+    x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
+    print((x1+x2)//2, (y1+y2)//2)
+    break
+PY
+)
+    if [[ "$point" =~ ^([0-9]+)[[:space:]]([0-9]+)$ ]]; then
+      adb shell input tap "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+      echo 'Company endpoint unavailable. Opening the login form offline.'
+      offline_tapped=1
+    fi
+    continue
+  fi
+  if grep -q "$marker" "$screen" && adb shell pidof "$package" >/dev/null; then
     echo "$package rendered the sign-in screen."
     exit 0
   fi
