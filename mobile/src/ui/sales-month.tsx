@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { formatRub, reportImportSummary, type SalesMonth } from '@offix/core';
 import { fromDocumentAsset } from '../lib/media';
+import { discardPickerCopy } from '../lib/files';
 import { isSalesTable, planEditMode, planFactEditable, SALES_FILE_TYPES } from '../lib/sales';
 import { salesApi, useSalesEntries, useSalesMutation, useSalesRefresh } from '../lib/sales-api';
 import { usePalette } from '../lib/theme';
@@ -58,19 +59,22 @@ function ReportUpload() {
 
   const pick = async () => {
     setError(null);
-    const r = await DocumentPicker.getDocumentAsync({ type: [...SALES_FILE_TYPES], copyToCacheDirectory: true, multiple: false });
-    const asset = r.canceled ? null : r.assets?.[0];
-    if (!asset) return;
-    const f = fromDocumentAsset(asset, 0);
-    if (!isSalesTable(f.name)) return setError(`«${f.name}» — не таблица. Нужен отчёт 1С в Excel (.xlsx, .xls) или CSV`);
-    setProgress(0);
+    let copy: string | undefined;
     try {
+      const r = await DocumentPicker.getDocumentAsync({ type: [...SALES_FILE_TYPES], copyToCacheDirectory: true, multiple: false, base64: false });
+      const asset = r.canceled ? null : r.assets?.[0];
+      if (!asset) return;
+      copy = asset.uri;
+      const f = fromDocumentAsset(asset, 0);
+      if (!isSalesTable(f.name)) return setError(`«${f.name}» — не таблица. Нужен отчёт 1С в Excel (.xlsx, .xls) или CSV`);
+      setProgress(0);
       const res = await salesApi.uploadReport(f, setProgress);
       setResult(reportImportSummary(res));
       await refresh();
     } catch (e) {
       setError(errText(e));
     } finally {
+      if (copy) discardPickerCopy(copy);
       setProgress(null);
     }
   };

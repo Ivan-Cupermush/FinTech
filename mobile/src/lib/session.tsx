@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { createClient, normalizeBaseUrl } from './client';
+import { createClient, normalizeBaseUrl, serverAddress } from './client';
 import { unregisterDevice } from './push';
 
 const TOKEN = 'offix.token';
@@ -52,7 +52,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const [t, s] = await Promise.all([store.get(TOKEN), store.get(SERVER)]);
-        current = { token: t, server: s ?? DEFAULT_SERVER };
+        const saved = s && serverAddress(s, __DEV__);
+        current = saved ? { token: t, server: saved } : { token: null, server: DEFAULT_SERVER };
       } catch {
         current = { token: null, server: DEFAULT_SERVER };
       }
@@ -63,12 +64,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    // Пока токен входа жив — отвязываем телефон, чтобы чужие push сюда не шли.
-    await unregisterDevice(api);
-    current.token = null;
+    const previous = current;
+    current = { token: null, server: previous.server };
     setToken(null);
     qc.clear();
-    await store.set(TOKEN, null);
+    const previousApi = createClient({ baseUrl: () => previous.server, token: () => previous.token });
+    await Promise.all([store.set(TOKEN, null), unregisterDevice(previousApi)]);
   }, [qc]);
 
   useEffect(() => {
@@ -76,13 +77,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [logout]);
 
   const login = useCallback(async (email: string, password: string, srv?: string) => {
-    if (srv) current.server = normalizeBaseUrl(srv);
-    const r = await api<{ token: string }>('/auth/login', { body: { email: email.trim(), password } });
-    current.token = r.token;
-    await Promise.all([store.set(TOKEN, r.token), store.set(SERVER, current.server)]);
-    setServer(current.server);
+    const address = serverAddress(srv ?? current.server, __DEV__);
+    if (!address) throw new Error('Проверьте адрес сервера');
+    const anonymous = createClient({ baseUrl: () => address, token: () => null });
+    const r = await anonymous<{ token: string }>('/auth/login', { body: { email: email.trim(), password } });
+    if (!r?.token || typeof r.token !== 'string') throw new Error('Проверьте версию сервера');
+    // При сбое записи не связываем старый токен с новым адресом.
+    await store.set(TOKEN, null);
+    await store.set(SERVER, address);
+    await store.set(TOKEN, r.token);
+    qc.clear();
+    current = { token: r.token, server: address };
+    setServer(address);
     setToken(r.token);
-  }, []);
+  }, [qc]);
 
   const applyToken = useCallback(async (t: string) => {
     current.token = t;

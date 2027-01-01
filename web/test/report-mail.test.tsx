@@ -38,6 +38,7 @@ const server = (initial: ReportSubscription) => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -54,6 +55,9 @@ describe('отчёт на почту', () => {
   });
 
   it('включить: PUT, дата следующего письма, выбор частоты', async () => {
+    // Проверяем формат внутри года из фикстуры независимо от даты запуска CI.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW));
     const calls = mockApi({ ...base, ...server(OFF) });
     renderApp('/app/report');
     await userEvent.click(await screen.findByRole('switch', { name: 'Присылать отчёт на почту' }));

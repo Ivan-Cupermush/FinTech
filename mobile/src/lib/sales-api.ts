@@ -4,6 +4,7 @@ import { uploadPicked } from './files';
 import type { PickedFile } from './media';
 import { salesQs, sk } from './sales';
 import { api } from './session';
+import { useInvalidateWork } from './queries';
 
 export const useSalesMonth = (month: string, user?: string) => useQuery({ queryKey: sk.month(month, user), queryFn: () => api<SalesMonth>(`/sales/month${salesQs({ user, month })}`) });
 export const useSalesTeam = (month: string, enabled: boolean) => useQuery({ queryKey: sk.team(month), queryFn: () => api<SalesTeam>(`/sales/team${salesQs({ month })}`), enabled });
@@ -17,7 +18,8 @@ export const useSalesEntries = (month: string, user: string | undefined, enabled
 /** Любая правка в продажах меняет месяц, команду и связанные KPI целей. */
 export function useSalesRefresh() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: sk.all }), qc.invalidateQueries({ queryKey: ['goals'] }), qc.invalidateQueries({ queryKey: ['goal'] })]);
+  const invalidate = useInvalidateWork();
+  return () => Promise.all([qc.invalidateQueries({ queryKey: sk.all }), invalidate()]);
 }
 
 export function useSalesMutation<V, R = unknown>(fn: (v: V) => Promise<R>) {

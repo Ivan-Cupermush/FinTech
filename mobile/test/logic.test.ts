@@ -1,3 +1,4 @@
+import { taskResults } from '../src/lib/linen';
 import { describe, expect, it } from 'vitest';
 import { canTransitionKind, canTransitionTask, findTemplate, TASK_STATUSES, type Task } from '@offix/core';
 import { dueText, effectRoute, greeting, pushCard, sparkSegments, taskActions, taskSections, tasksStats, TASK_SCOPES, TASK_SCOPE_EMPTY, templateDueChoices, templateKpiText, discussionLine, discussionStats, inboxStats, pulseStats, pushSummary } from '../src/lib/logic';
@@ -223,5 +224,22 @@ describe('шапки экранов', () => {
     expect(pushSummary({ muted: [], quiet_hours: true }, 1)).toBe('Все темы включены · ночью тихо.');
     expect(pushSummary({ muted: ['comments'], quiet_hours: false }, 2)).toBe('Включено 4 из 5 тем.');
     expect(pushSummary({ muted: [], quiet_hours: true }, 0)).toMatch(/не привязан/);
+  });
+});
+
+describe('Лён · список задач', () => {
+  const rows = [
+    task('план', { description: 'Проверить реестр' }),
+    task('доступ к реестру', { kind: 'request', due_at: '2027-01-03' }),
+    task('заявка', { due_at: '2027-01-01' }),
+  ];
+  it('считает оба вида в области поиска до применения фильтра', () => {
+    const result = taskResults(rows, ' РЕЕСТР ', 'request', false);
+    expect(result.items).toEqual([rows[1]]);
+    expect(result.counts).toEqual({all: 2, task: 1, request: 1});
+  });
+  it('без срока идёт в конце, исходный порядок из кеша не меняется', () => {
+    expect(taskResults(rows, '', 'all', true).items.map(t => t.id)).toEqual(['заявка', 'доступ к реестру', 'план']);
+    expect(rows[0]?.id).toBe('план');
   });
 });

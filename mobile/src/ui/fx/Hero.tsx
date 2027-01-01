@@ -1,25 +1,14 @@
+import { useMotionAllowed } from '../LinenMotion';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AppState, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { HeroVariant } from '../../lib/fx';
 import { GradientBackdrop } from './GradientBackdrop';
 import HeroScene from './HeroScene';
 import { OnColor } from './OnColor';
 
 export function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => alive && setReduce(v))
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
+  return !useMotionAllowed();
 }
 
 /**
@@ -31,10 +20,15 @@ export function useReduceMotion(): boolean {
 export function Hero({ children, style, mark = true, variant = 'hero' }: { children?: ReactNode; style?: StyleProp<ViewStyle>; mark?: boolean; variant?: HeroVariant }) {
   const reduceMotion = useReduceMotion();
   const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
   return (
-    <View style={[{ borderRadius: 28, overflow: 'hidden', backgroundColor: '#090b2a' }, style]}>
+    <View style={[{ borderRadius: 25, overflow: 'hidden', backgroundColor: '#072D24' }, style]}>
       <GradientBackdrop variant={variant} />
-      <HeroScene animate={focused && !reduceMotion} mark={mark} variant={variant} />
+      {focused && active && <HeroScene animate={!reduceMotion} mark={mark} variant={variant} />}
       <OnColor>{children}</OnColor>
     </View>
   );

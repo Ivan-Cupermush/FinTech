@@ -7,6 +7,7 @@ import { useGoals } from '../../lib/queries';
 import { usePalette } from '../../lib/theme';
 import { GoalTile } from '../../ui/domain';
 import { LiquidSegmented } from '../../ui/fx/LiquidSegmented';
+import { OrbitIcon } from '../../ui/fx/OrbitIcon';
 import { Button, Card, Empty, Screen, Text } from '../../ui/primitives';
 
 const TABS = [
@@ -23,7 +24,10 @@ export default function Goals() {
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text variant="h1">Цели</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <OrbitIcon name="goals" size={48} />
+          <Text variant="h1">Цели</Text>
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Новая цель" onPress={() => router.push('/goal/new')} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center' }}>
           <Plus size={20} color={p.bg} />
         </Pressable>

@@ -1,3 +1,4 @@
+import { useMotionAllowed } from '../ui/LinenMotion';
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold, useFonts } from '@expo-google-fonts/onest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
@@ -17,6 +18,7 @@ export default function RootLayout() {
   const [loaded] = useFonts({ Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold });
   const scheme = useColorScheme();
   const p = usePalette();
+  const motion = useMotionAllowed();
   const [client] = useState(
     () =>
       new QueryClient({
@@ -34,6 +36,7 @@ export default function RootLayout() {
             <AvatarProvider>
             <Stack
               screenOptions={{
+                animation: motion ? 'default' : 'none',
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: p.bg },
                 // Шапка — верх того же свечения, что и экран под ней: без плоской полосы и шва.
@@ -46,14 +49,19 @@ export default function RootLayout() {
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="login" options={{ headerShown: false }} />
+              <Stack.Screen name="workplace" options={{ title: 'mesNation · offixcrm.ru' }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="goal/[id]" options={{ title: 'Цель' }} />
               <Stack.Screen name="goal/new" options={{ title: 'Новая цель', presentation: 'modal' }} />
               <Stack.Screen name="task/[id]" options={{ title: 'Задача', presentation: 'modal' }} />
+              <Stack.Screen name="plan-task" options={{ title: 'Новая задача', presentation: 'modal' }} />
+              <Stack.Screen name="import-metric" options={{ title: 'Импорт из таблицы', presentation: 'modal' }} />
+              <Stack.Screen name="integrations" options={{ title: 'Интеграции' }} />
               <Stack.Screen name="request" options={{ title: 'Новая просьба', presentation: 'modal' }} />
               <Stack.Screen name="pulse" options={{ title: 'Пульс' }} />
               <Stack.Screen name="report" options={{ title: 'Отчёт' }} />
               <Stack.Screen name="sales/index" options={{ title: 'Продажи' }} />
+              <Stack.Screen name="sales/sources" options={{ title: 'Файлы KPI и связи с 1С' }} />
               <Stack.Screen name="sales/person/[id]" options={{ title: 'Сотрудник' }} />
               <Stack.Screen name="sales/entry" options={{ title: 'Записать продажу', presentation: 'modal' }} />
               <Stack.Screen name="sales/fact/[id]" options={{ title: 'Отметить факт', presentation: 'modal' }} />

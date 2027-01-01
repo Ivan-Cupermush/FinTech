@@ -43,6 +43,16 @@ describe('сборка приложения (EAS)', () => {
     expect(() => releaseConfig(BASE, { APP_VERSION: '1.2' })).toThrow(/три числа/);
   });
 
+  it('тестовая установка имеет отдельный идентификатор и не принимает чужие схемы авторизации', () => {
+    const env = { EAS_BUILD_PROFILE: 'preview', EXPO_PUBLIC_API_URL: 'https://example.org' };
+    const result = releaseConfig(BASE, env);
+    expect(result.android?.package).toBe('ru.offix.preview');
+    expect(result.ios?.bundleIdentifier).toBe('ru.offix.preview');
+    for (const url of ['https://offixcrm.ru', 'https://user@example.org', 'https://example.org?token=x', 'https://[::1]']) {
+      expect(() => releaseConfig(BASE, { ...env, EXPO_PUBLIC_API_URL: url })).toThrow();
+    }
+  });
+
   it('app.config.ts отдаёт Expo конфигурацию из app.json', () => {
     const c = appConfig({ config: BASE } as never);
     expect(c.slug).toBe('offix');

@@ -20,8 +20,10 @@
     "expo-glass-effect": "~58.0.4",
     "expo-haptics": "~58.0.7",
     "expo-image-picker": "~58.0.10",
+    "expo-intent-launcher": "~58.0.3",
     "expo-linking": "~58.0.13",
     "expo-notifications": "~58.1.5",
+    "expo-print": "~58.0.9",
     "expo-router": "~58.0.23",
     "expo-secure-store": "~58.0.2",
     "expo-sharing": "~58.0.19",
@@ -36,6 +38,7 @@
     "react-native-screens": "~4.30.0",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
+    "react-native-webview": "^14.0.1",
     "socket.io-client": "^4.8.4",
     "three": "^0.186.1"
   },
@@ -48,17 +51,28 @@
   },
   "overrides": {
     "@expo/fingerprint": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.33"
     },
     "cross-spawn": "7.1.2",
-    "ws@7": "7.5.14",
-    "ws@8": "8.23.1",
-    "terser": "5.51.4"
+    "ws@7": "7.5.16",
+    "ws@8": "8.23.4",
+    "terser": "5.51.4",
+    "css-select": {
+      "domutils": "4.1.2",
+      "css-what": "8.1.0"
+    },
+    "js-yaml@4": "4.3.3",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6",
+    "ua-parser-js@0": "0.7.42",
+    "ua-parser-js@1": "1.0.42",
+    "node-forge": "1.7.0",
+    "@isaacs/nonrecursive-glob-match": "1.1.15"
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

@@ -140,6 +140,7 @@ export default function ProfileScreen() {
         subtitle={pr ? [COMPANY_ROLE_LABELS[pr.role], pr.company_name, pr.position].filter(Boolean).join(' · ') : undefined}
         right={me.data ? <ProfilePhoto me={me.data} /> : undefined}
       />
+      <Button title="Рабочий кабинет mesNation" variant="secondary" onPress={() => router.push('/workplace')} />
 
       {pr && (
         <>

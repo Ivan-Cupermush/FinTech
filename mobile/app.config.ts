@@ -23,7 +23,10 @@ export function releaseConfig(base: ExpoConfig, env: ReleaseEnv): ExpoConfig {
   const apiUrl = env.EXPO_PUBLIC_API_URL?.trim() || (base.extra?.apiUrl as string | undefined);
   if (projectId && !UUID.test(projectId)) throw new Error('EAS_PROJECT_ID должен быть UUID проекта с expo.dev (его печатает `eas init`)');
   if (profile && (RELEASE_PROFILES as readonly string[]).includes(profile)) {
-    if (!apiUrl || !/^https:\/\/[^/\s]+/.test(apiUrl) || /\/\/(localhost|127\.0\.0\.1)\b/.test(apiUrl)) {
+    const url = apiUrl && URL.canParse(apiUrl) ? new URL(apiUrl) : null;
+    if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+        !['/', '/api/v1', '/api/v1/'].includes(url.pathname) ||
+        /^(localhost\.?|127\..*|\[::1\]|0\.0\.0\.0|offixcrm\.ru\.?)$/i.test(url.hostname)) {
       throw new Error(`Сборка «${profile}»: задайте EXPO_PUBLIC_API_URL — https-адрес сервера компании (например, https://offix.example.ru)`);
     }
   }
@@ -32,6 +35,12 @@ export function releaseConfig(base: ExpoConfig, env: ReleaseEnv): ExpoConfig {
   const extra = { ...base.extra, apiUrl, ...(projectId ? { eas: { ...(base.extra?.eas as object | undefined), projectId } } : {}) };
   return {
     ...base,
+    ...(profile === 'preview' ? {
+      name: 'Offix Preview',
+      scheme: 'offix-preview',
+      android: { ...base.android, package: 'ru.offix.preview', allowBackup: false },
+      ios: { ...base.ios, bundleIdentifier: 'ru.offix.preview' },
+    } : {}),
     ...(env.EXPO_OWNER?.trim() ? { owner: env.EXPO_OWNER.trim() } : {}),
     ...(version ? { version } : {}),
     extra,

@@ -1,3 +1,4 @@
+import { LinenTouch } from './LinenMotion';
 import * as Haptics from 'expo-haptics';
 import { useContext, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
@@ -6,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { initials } from '@offix/core';
 import { useAvatarUri } from '../lib/avatars';
 import { font, radius, toneColors, usePalette, type Tone } from '../lib/theme';
-import { AmbientGlow } from './fx/AmbientGlow';
+import { AmbientGlow, LivingLight } from './fx/AmbientGlow';
 import { useTabBarSpace } from './fx/TabBarSpace';
 
 /** Поле внутри стеклянной плашки: рамку фокуса рисует плашка, браузерная не нужна. */
@@ -43,12 +44,14 @@ export function Screen({ children, refreshing, onRefresh, scroll = true, glow = 
   if (!scroll)
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: p.bg, overflow: 'hidden' }} edges={['top']}>
+        {showGlow && tabSpace > 0 && <LivingLight />}
         {headerH > 0 && <AmbientGlow offset={headerH} />}
         {children}
       </SafeAreaView>
     );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }} edges={['top']}>
+      {showGlow && tabSpace > 0 && <LivingLight />}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: Math.max(40, tabSpace), gap: 16 }} scrollIndicatorInsets={{ bottom: tabSpace }} refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={p.ink3} /> : undefined}>
         {showGlow && <AmbientGlow offset={headerH} />}
         {children}
@@ -62,9 +65,9 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
   const base: ViewStyle = { backgroundColor: p.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: p.line, padding: 16, gap: 12 };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }, style]}>
+    <LinenTouch onPress={onPress} accessibilityRole="button" activeOpacity={0.85} style={[base, style]}>
       {children}
-    </Pressable>
+    </LinenTouch>
   );
 }
 
@@ -73,7 +76,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
   const bg = { primary: p.ink, accent: p.accent, secondary: p.surface, ghost: 'transparent', danger: p.badSoft }[variant];
   const fg = color ?? { primary: p.bg, accent: p.accentInk, secondary: p.ink, ghost: p.ink2, danger: p.bad }[variant];
   return (
-    <Pressable
+    <LinenTouch activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
@@ -81,15 +84,15 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
         void Haptics.selectionAsync().catch(() => undefined);
         onPress();
       }}
-      style={({ pressed }) => [
-        { minHeight: 48, borderRadius: 999, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+      style={[
+        { minHeight: 48, borderRadius: 16, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: bg, opacity: disabled ? 0.4 : 1 },
         variant === 'secondary' && { borderWidth: 1, borderColor: p.line },
         style,
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon}
-      <Text style={{ color: fg, fontFamily: font.semibold, fontSize: 15 }}>{title}</Text>
-    </Pressable>
+      <Text style={{ color: fg, fontFamily: font.semibold, fontSize: 15, flexShrink: 1, textAlign: 'center' }}>{title}</Text>
+    </LinenTouch>
   );
 }
 
