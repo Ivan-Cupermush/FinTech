@@ -457,28 +457,42 @@ index c2dfe51..e5cbdec 100644
        <ScrollView
          contentContainerStyle={styles.scrollContent}
 diff --git a/mobile/src/screens/SettingsScreen.tsx b/mobile/src/screens/SettingsScreen.tsx
-index f153e5c..5dfbad6 100644
+index f153e5c..b853e8a 100644
 --- a/mobile/src/screens/SettingsScreen.tsx
 +++ b/mobile/src/screens/SettingsScreen.tsx
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import HeaderBell from '../components/HeaderBell';
 +import { LinenHeader, linen } from '../components/ui/LinenHeader';
  import React, { useState, useEffect } from 'react';
  import {
    View,
-@@ -149,10 +150,12 @@ export default function SettingsScreen({ navigation, onLogout }: any) {
+@@ -144,15 +146,24 @@ export default function SettingsScreen({ navigation, onLogout }: any) {
+ 
+   return (
+     <SafeAreaView style={styles.container} edges={['top']}>
++        {/* ===== HERO HEADER ===== */}
++        <LinenHeader tab>
++          <View style={[styles.heroSection, linen.row, {flexDirection:'row',alignItems:'center',gap:6}]}>
++            <View style={{flex:1}}>
++              <Text style={[styles.bigTitle, linen.title]} numberOfLines={1} adjustsFontSizeToFit>НАСТРОЙКИ</Text>
++              {currentUser?.company_name ? <Text style={[styles.bigSubtitle, linen.subtitle]}>{currentUser.company_name}</Text> : null}
++            </View>
++            <HeaderBell color="#FFFFFF" style={linen.icon}/>
++            <TouchableOpacity onPress={goToProfile} accessibilityLabel="Профиль" style={[linen.icon,linen.selected]}>
++              <Text style={[linen.selectedText,{fontWeight:'800'}]}>{initials(name)}</Text>
++            </TouchableOpacity>
++          </View>
++        </LinenHeader>
+       <ScrollView
+         contentContainerStyle={styles.scrollContent}
          showsVerticalScrollIndicator={false}
        >
-         {/* ===== HERO HEADER ===== */}
+-        {/* ===== HERO HEADER ===== */}
 -        <View style={styles.heroSection}>
 -          <Text style={styles.bigTitle}>НАСТРОЙКИ</Text>
 -          {currentUser?.company_name ? <Text style={styles.bigSubtitle}>{currentUser.company_name}</Text> : null}
 -        </View>
-+        <LinenHeader tab>
-+          <View style={[styles.heroSection, linen.row]}>
-+            <Text style={[styles.bigTitle, linen.title]}>НАСТРОЙКИ</Text>
-+            {currentUser?.company_name ? <Text style={[styles.bigSubtitle, linen.subtitle]}>{currentUser.company_name}</Text> : null}
-+          </View>
-+        </LinenHeader>
++
  
          {/* ===== ПРОФИЛЬ (кликабельный с аватаркой) ===== */}
          {currentUser && (
@@ -673,7 +687,7 @@ index 6d5b71f..ed27801 100644
        {loading ? (
          <View style={styles.loadingWrap}>
 diff --git a/mobile/src/screens/crm/CreateTaskScreen.tsx b/mobile/src/screens/crm/CreateTaskScreen.tsx
-index 6d88c98..a320707 100644
+index 6d88c98..c247500 100644
 --- a/mobile/src/screens/crm/CreateTaskScreen.tsx
 +++ b/mobile/src/screens/crm/CreateTaskScreen.tsx
 @@ -1,3 +1,4 @@
@@ -743,6 +757,15 @@ index 6d88c98..a320707 100644
  
        {prefilling ? (
          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+@@ -444,7 +447,7 @@ export default function CreateTaskScreen({ navigation, route }: any) {
+           <Text style={styles.fieldLabel}>{request ? 'Суть запроса' : 'Название'}</Text>
+           <TextInput
+             style={styles.textInput}
+-            placeholder={request ? 'Например: предоставить выгрузку продаж за сентябрь' : 'Например: Подготовить квартальный отчёт'}
++            placeholder={request ? 'Например, прислать выгрузку' : 'Например, подготовить отчёт'}
+             placeholderTextColor={T.textMuted}
+             value={title}
+             onChangeText={setTitle}
 diff --git a/mobile/src/screens/crm/EmployeeStatsScreen.tsx b/mobile/src/screens/crm/EmployeeStatsScreen.tsx
 index 9ccc06f..46cbe33 100644
 --- a/mobile/src/screens/crm/EmployeeStatsScreen.tsx
@@ -908,7 +931,7 @@ index d77514d..e3c54c9 100644
          <Text style={styles.target}>{kpiTitle(t)}</Text>
          <Text style={styles.muted}>{t.product_name}</Text>
 diff --git a/mobile/src/screens/crm/KpiScreen.tsx b/mobile/src/screens/crm/KpiScreen.tsx
-index bc9d217..7ec4d88 100644
+index bc9d217..d379804 100644
 --- a/mobile/src/screens/crm/KpiScreen.tsx
 +++ b/mobile/src/screens/crm/KpiScreen.tsx
 @@ -1,3 +1,4 @@
@@ -916,20 +939,15 @@ index bc9d217..7ec4d88 100644
  import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
  import {
    View, Text, ScrollView, TouchableOpacity, TextInput,
-@@ -139,22 +140,24 @@ export default function KpiScreen({ navigation }: any) {
-         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={T.accent} />}
-       >
-         {/* Header */}
--        <View style={styles.header}>
--          <View style={{ flex: 1 }}>
--            <Text style={styles.title}>СТАТИСТИКА</Text>
--            <Text style={styles.subtitle}>
--              {currentUser ? `${currentUser.display_name || currentUser.username}` : 'Продажи и динамика'}
--            </Text>
+@@ -133,28 +134,31 @@ export default function KpiScreen({ navigation }: any) {
+   return (
+     <SafeAreaView style={styles.container}>
+       <StatusBar barStyle={T.statusBar} backgroundColor="transparent" translucent />
++        {/* Header */}
 +        <LinenHeader tab>
 +          <View style={[styles.header, linen.row]}>
 +            <View style={{ flex: 1 }}>
-+              <Text style={[styles.title, linen.title]}>СТАТИСТИКА</Text>
++              <Text style={[styles.title, linen.title]} numberOfLines={1} adjustsFontSizeToFit>СТАТИСТИКА</Text>
 +              <Text style={[styles.subtitle, linen.subtitle]}>
 +                {currentUser ? `${currentUser.display_name || currentUser.username}` : 'Продажи и динамика'}
 +              </Text>
@@ -942,7 +960,21 @@ index bc9d217..7ec4d88 100644
 +            >
 +              <UserRound size={20} color="#FFFFFF" strokeWidth={2} />
 +            </TouchableOpacity>
-           </View>
++          </View>
++        </LinenHeader>
+       <ScrollView
+         contentContainerStyle={styles.scrollContent}
+         showsVerticalScrollIndicator={false}
+         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={T.accent} />}
+       >
+-        {/* Header */}
+-        <View style={styles.header}>
+-          <View style={{ flex: 1 }}>
+-            <Text style={styles.title}>СТАТИСТИКА</Text>
+-            <Text style={styles.subtitle}>
+-              {currentUser ? `${currentUser.display_name || currentUser.username}` : 'Продажи и динамика'}
+-            </Text>
+-          </View>
 -          <HeaderBell style={[styles.profileBtn, { marginRight: 10 }]} />
 -          <TouchableOpacity
 -            style={styles.profileBtn}
@@ -952,7 +984,7 @@ index bc9d217..7ec4d88 100644
 -            <UserRound size={20} color={T.accent} strokeWidth={2} />
 -          </TouchableOpacity>
 -        </View>
-+        </LinenHeader>
++
  
          {/* Продажи за месяц (квадратики из отчёта) и KPI */}
          {currentUser?.id ? <KpiMonthBlock userId={Number(currentUser.id)} self me={currentUser} navigation={navigation} /> : null}
@@ -1146,7 +1178,7 @@ index 2320c43..d9c83d4 100644
        <KeyboardAvoidingView
          style={{ flex: 1 }}
 diff --git a/mobile/src/screens/crm/TasksScreen.tsx b/mobile/src/screens/crm/TasksScreen.tsx
-index ae0d8c9..8cd947b 100644
+index ae0d8c9..d9813a5 100644
 --- a/mobile/src/screens/crm/TasksScreen.tsx
 +++ b/mobile/src/screens/crm/TasksScreen.tsx
 @@ -1,3 +1,5 @@
@@ -1155,7 +1187,13 @@ index ae0d8c9..8cd947b 100644
  import React, { useState, useMemo, useCallback } from 'react';
  import {
    View,
-@@ -14,8 +16,8 @@ import Modal from '../../components/ui/AppModal';
+@@ -9,13 +11,14 @@ import {
+   TextInput,
+   ActivityIndicator,
+   RefreshControl,
++  useWindowDimensions,
+ } from 'react-native';
+ import Modal from '../../components/ui/AppModal';
  import { SafeAreaView } from 'react-native-safe-area-context';
  import { useFocusEffect } from '@react-navigation/native';
  import {
@@ -1166,7 +1204,7 @@ index ae0d8c9..8cd947b 100644
  } from 'lucide-react-native';
  import TaskCalendar from '../../components/tasks/TaskCalendar';
  import { api, Task } from '../../services/api';
-@@ -95,23 +97,15 @@ const PRIORITY_CONFIG: Record<string, { color: string; label: string }> = {
+@@ -95,30 +98,25 @@ const PRIORITY_CONFIG: Record<string, { color: string; label: string }> = {
  function stageDeadline(task: Task): { label: string; iso: string | null } {
    const final = task.executor_deadline || task.hard_deadline;
    const cur = task.current_deadline || null;
@@ -1192,7 +1230,17 @@ index ae0d8c9..8cd947b 100644
    const [meId, setMeId] = useState<number | null>(null);
    const [loading, setLoading] = useState(true);
    const [refreshing, setRefreshing] = useState(false);
-@@ -135,6 +129,7 @@ export default function TasksScreen({ navigation }: any) {
+   const [activeFilter, setActiveFilter] = useState('all');
+   const [searchQuery, setSearchQuery] = useState('');
+   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
++  const {width, fontScale} = useWindowDimensions();
++  const compact = width < 360 || fontScale > 1.15;
+   const [showFade, setShowFade] = useState(true);
++  const [showFilters, setShowFilters] = useState(false);
+   const [sortBy, setSortBy] = useState<'deadline' | 'priority'>('deadline');
+   const [showSortModal, setShowSortModal] = useState(false);
+   const [kindFilter, setKindFilter] = useState<'all' | TaskKind>('all');
+@@ -135,6 +133,7 @@ export default function TasksScreen({ navigation }: any) {
          api.getTasks({ include_archived: true }),
        ]);
        setMeId(me.id);
@@ -1200,7 +1248,7 @@ index ae0d8c9..8cd947b 100644
        setIsManager(me.is_director || me.has_subordinates);
        setTasks(list);
        if (me.is_director || me.has_subordinates) {
-@@ -153,7 +148,7 @@ export default function TasksScreen({ navigation }: any) {
+@@ -153,7 +152,7 @@ export default function TasksScreen({ navigation }: any) {
  
    useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
  
@@ -1209,7 +1257,7 @@ index ae0d8c9..8cd947b 100644
      let list = activeFilter === 'team' ? [...teamTasks] : [...tasks];
      const q = searchQuery.trim().toLowerCase();
      if (q) {
-@@ -192,7 +187,6 @@ export default function TasksScreen({ navigation }: any) {
+@@ -192,7 +191,6 @@ export default function TasksScreen({ navigation }: any) {
          list = list.filter((t) => t.status_new !== 'archived');
          break;
      }
@@ -1217,7 +1265,7 @@ index ae0d8c9..8cd947b 100644
      const prio: Record<string, number> = { red: 0, yellow: 1, green: 2 };
      const dl = (t: Task) => {
        const iso = t.current_deadline || t.executor_deadline || t.hard_deadline;
-@@ -215,10 +209,17 @@ export default function TasksScreen({ navigation }: any) {
+@@ -215,10 +213,17 @@ export default function TasksScreen({ navigation }: any) {
        return dA - dB;
      });
      return list;
@@ -1237,11 +1285,11 @@ index ae0d8c9..8cd947b 100644
  
    const renderTaskCard = (task: Task) => {
      const request = isRequest(task);
-@@ -232,32 +233,20 @@ export default function TasksScreen({ navigation }: any) {
+@@ -232,32 +237,20 @@ export default function TasksScreen({ navigation }: any) {
          style={[styles.taskCard, request && styles.requestCard]}
        >
          {request && <View style={styles.requestStripe} />}
-+        <View style={{flex:1,minWidth:0,gap:7}}>
++        <View style={{flex:1,minWidth:0,gap:5}}>
          <View style={styles.taskHeader}>
            <View style={styles.priorityRow}>
 -            {request ? (
@@ -1258,27 +1306,28 @@ index ae0d8c9..8cd947b 100644
 -          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
 -            <RoleIcons task={task} />
 -            <ChevronRight size={18} color={T.textMuted} strokeWidth={2} />
+-          </View>
+-        </View>
+-        <Text style={styles.taskTitle} numberOfLines={2}>{task.title}</Text>
+-        {request && <Text style={styles.requestFrom} numberOfLines={1}>{requestLine(task)}</Text>}
+-        <View style={styles.progressRow}>
+-          <StatusPill status={task.status_new} overdue={task.is_overdue} kind={task.kind} />
+-          <View style={styles.segmentsWrap}>
 +            {request ? <RequestBadge /> : <>
 +              <Flag size={14} color={priority.color} strokeWidth={2} />
 +              <Text style={[styles.priorityLabel, { color: priority.color }]}>{priority.label}</Text>
 +            </>}
-+            <StatusSegments status={task.status_new} kind={task.kind} />
+             <StatusSegments status={task.status_new} kind={task.kind} />
            </View>
 +          <RoleIcons task={task} />
          </View>
 +        {task.archived_as === 'deleted' && <Text style={styles.deletedTag}>удалена</Text>}
-         <Text style={styles.taskTitle} numberOfLines={2}>{task.title}</Text>
-         {request && <Text style={styles.requestFrom} numberOfLines={1}>{requestLine(task)}</Text>}
--        <View style={styles.progressRow}>
--          <StatusPill status={task.status_new} overdue={task.is_overdue} kind={task.kind} />
--          <View style={styles.segmentsWrap}>
--            <StatusSegments status={task.status_new} kind={task.kind} />
--          </View>
--        </View>
++        <Text style={styles.taskTitle} numberOfLines={compact ? 3 : 2}>{task.title}</Text>
++        {request && <Text style={styles.requestFrom} numberOfLines={1}>{requestLine(task)}</Text>}
          {task.description ? (
            <Text style={styles.taskDescription} numberOfLines={2}>{task.description}</Text>
          ) : null}
-@@ -277,6 +266,9 @@ export default function TasksScreen({ navigation }: any) {
+@@ -277,6 +270,9 @@ export default function TasksScreen({ navigation }: any) {
                      <Text style={styles.avatarText}>{initials(a.display_name || a.username)}</Text>
                    </View>
                  ))}
@@ -1288,7 +1337,7 @@ index ae0d8c9..8cd947b 100644
                  {assignees.length > 3 && (
                    <View style={[styles.avatar, styles.avatarMore, { marginLeft: -8, zIndex: 0 }]}>
                      <Text style={styles.avatarMoreText}>+{assignees.length - 3}</Text>
-@@ -292,45 +284,46 @@ export default function TasksScreen({ navigation }: any) {
+@@ -292,69 +288,74 @@ export default function TasksScreen({ navigation }: any) {
                  <Text style={styles.metaChipText}>{task.watchers_count}</Text>
                </View>
              )}
@@ -1305,8 +1354,8 @@ index ae0d8c9..8cd947b 100644
 -            </Text>
 -          </View>
 +          <StatusPill status={task.status_new} overdue={task.is_overdue} kind={task.kind} />
-         </View>
 +        </View>
+         </View>
 +        <Deadline value={due.iso} label={due.label} color={task.is_overdue ? T.danger : T.textPrimary} line={T.border} />
        </TouchableOpacity>
      );
@@ -1318,7 +1367,7 @@ index ae0d8c9..8cd947b 100644
        <View style={styles.header}>
 -        <Text style={styles.title}>ЗАДАЧИ</Text>
 -        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-+        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>ЗАДАЧИ</Text>
++        <Text style={[styles.title, compact && {fontSize: 22}]} numberOfLines={1} adjustsFontSizeToFit>ЗАДАЧИ</Text>
 +        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
            <View style={styles.viewSwitch}>
              <TouchableOpacity
@@ -1351,7 +1400,10 @@ index ae0d8c9..8cd947b 100644
            </TouchableOpacity>
          </View>
        </View>
-@@ -340,7 +333,7 @@ export default function TasksScreen({ navigation }: any) {
+ 
+       <View style={styles.searchContainer}>
+-        <View style={styles.searchBar}>
++        <View style={[styles.searchBar, {flex:1}]}>
            <Search size={20} color={T.textSecondary} strokeWidth={2} />
            <TextInput
              style={styles.searchInput}
@@ -1360,13 +1412,34 @@ index ae0d8c9..8cd947b 100644
              placeholderTextColor={T.textMuted}
              value={searchQuery}
              onChangeText={setSearchQuery}
-@@ -362,10 +355,11 @@ export default function TasksScreen({ navigation }: any) {
+           />
+           {searchQuery.length > 0 ? (
+-            <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn}>
++            <TouchableOpacity accessibilityLabel="Очистить поиск" onPress={() => setSearchQuery('')} style={styles.clearBtn}>
+               <X size={18} color={T.textMuted} strokeWidth={2} />
+             </TouchableOpacity>
+           ) : (
+-            <TouchableOpacity onPress={() => setShowSortModal(true)} style={styles.clearBtn}>
++            <TouchableOpacity accessibilityLabel="Сортировка" onPress={() => setShowSortModal(true)} style={styles.clearBtn}>
+               <SlidersHorizontal size={18} color={T.accent} strokeWidth={2} />
+             </TouchableOpacity>
+           )}
+         </View>
++        <TouchableOpacity onPress={() => setChoosing(true)} activeOpacity={0.85} style={styles.inlineAdd}
++          accessibilityLabel="Создать задачу или запрос" accessibilityRole="button">
++          <Plus size={24} color={T.onAccent} strokeWidth={2.5} />
++        </TouchableOpacity>
+       </View>
+ 
+       <View style={styles.kinds}>
+@@ -362,10 +363,12 @@ export default function TasksScreen({ navigation }: any) {
            const on = kindFilter === k.id;
            return (
              <TouchableOpacity key={k.id} onPress={() => setKindFilter(k.id)} activeOpacity={0.8} style={[styles.kind, on && styles.kindOn]}>
 -              <Text style={[styles.kindText, on && styles.kindTextOn, on && k.id === 'request' && { color: T.violet }]}>{k.label}</Text>
 +              <Text style={[styles.kindText, on && styles.kindTextOn]}>{k.label}</Text>
-+              {(k.id !== 'request' || !newRequests) && <Text style={{fontWeight:'700',fontSize:11,color:on?'#125439':'#FFFFFF'}}>{counts[k.id]}</Text>}
++              {(k.id !== 'request' || !newRequests) && <Text style={{fontWeight:'700',fontSize:11,lineHeight:17,textAlign:'center',minWidth:17,borderRadius:9,paddingHorizontal:3,
++                backgroundColor:on?'#E6F2E9':'rgba(255,255,255,.18)',color:on?'#125439':'#FFFFFF'}}>{counts[k.id]}</Text>}
                {k.id === 'request' && newRequests > 0 && (
 -                <View style={styles.kindBadge}>
 -                  <Text style={styles.kindBadgeText}>{newRequests}</Text>
@@ -1375,16 +1448,68 @@ index ae0d8c9..8cd947b 100644
                  </View>
                )}
              </TouchableOpacity>
-@@ -406,6 +400,8 @@ export default function TasksScreen({ navigation }: any) {
-         )}
+@@ -397,14 +400,15 @@ export default function TasksScreen({ navigation }: any) {
+             </TouchableOpacity>
+           ))}
+         </ScrollView>
+-        {showFade && (
+-          <View style={styles.fadeWrap} pointerEvents="none">
+-            <View style={[styles.fadeStep, { opacity: 0.15 }]} />
+-            <View style={[styles.fadeStep, { opacity: 0.4 }]} />
+-            <View style={[styles.fadeStep, { opacity: 0.75 }]} />
+-          </View>
+-        )}
++        {showFade && <View pointerEvents="none" style={{position:'absolute', right:54, height:34, flexDirection:'row'}}>
++          {[.18,.36,.52].map(opacity=><View key={opacity} style={{width:5,opacity,backgroundColor:'#072B24'}}/>)}
++        </View>}
++        <TouchableOpacity style={[styles.filterChip, {marginRight:14,minWidth:34}]} onPress={()=>setShowFilters(true)}
++          accessibilityRole="button" accessibilityLabel="Все фильтры задач">
++          <Text style={{fontWeight:'900',color:'#FFFFFF',fontSize:15,marginTop:-6}}>…</Text>
++        </TouchableOpacity>
        </View>
- 
 +      </LinenHeader>
-+
+ 
        {error ? (
          <TouchableOpacity onPress={() => { setLoading(true); loadData(); }} style={styles.errorBox}>
-           <Text style={styles.errorText}>{error} · Повторить</Text>
-@@ -502,82 +498,64 @@ export default function TasksScreen({ navigation }: any) {
+@@ -447,9 +451,7 @@ export default function TasksScreen({ navigation }: any) {
+         </View>
+       )}
+ 
+-      <TouchableOpacity onPress={() => setChoosing(true)} activeOpacity={0.85} style={styles.fab} accessibilityLabel="Создать задачу или запрос">
+-        <Plus size={24} color={T.onAccent} strokeWidth={2.5} />
+-      </TouchableOpacity>
++
+ 
+       <KindChooserSheet
+         visible={choosing}
+@@ -460,6 +462,26 @@ export default function TasksScreen({ navigation }: any) {
+         }}
+       />
+ 
++      <Modal visible={showFilters} transparent animationType="fade" onRequestClose={()=>setShowFilters(false)} statusBarTranslucent>
++        <TouchableOpacity activeOpacity={1} onPress={()=>setShowFilters(false)} style={sortStyles.overlay}>
++          <View style={[sortStyles.sheet,{maxHeight:'85%'}]} onStartShouldSetResponder={()=>true}>
++            <View style={sortStyles.handle}/>
++            <Text style={sortStyles.title}>Фильтры задач</Text>
++            <ScrollView>
++              {filters.map(filter => (
++                <TouchableOpacity key={filter.id} accessibilityRole="radio" accessibilityState={{checked:activeFilter===filter.id}}
++                  onPress={()=>{setActiveFilter(filter.id);setShowFilters(false)}}
++                  style={[sortStyles.option, activeFilter===filter.id && sortStyles.optionActive]}>
++                  <Text style={sortStyles.optionTitle}>{filter.label}</Text>
++                  {activeFilter===filter.id && <View style={sortStyles.checkCircle}><Text style={sortStyles.checkText}>✓</Text></View>}
++                </TouchableOpacity>
++              ))}
++              <SafeBottom />
++            </ScrollView>
++          </View>
++        </TouchableOpacity>
++      </Modal>
++
+       <Modal visible={showSortModal} transparent animationType="fade" onRequestClose={() => setShowSortModal(false)} statusBarTranslucent>
+         <TouchableOpacity activeOpacity={1} onPress={() => setShowSortModal(false)} style={sortStyles.overlay}>
+           <View style={sortStyles.sheet} onStartShouldSetResponder={() => true}>
+@@ -502,82 +524,62 @@ export default function TasksScreen({ navigation }: any) {
  }
  
  const styles = themed(() => ({
@@ -1417,39 +1542,41 @@ index ae0d8c9..8cd947b 100644
 -  },
 -  searchContainer: { paddingHorizontal: 24, marginBottom: 16 },
 -  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: T.card, borderRadius: 18, paddingHorizontal: 16, height: 48, shadowColor: T.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 24, elevation: 4 },
+-  searchInput: { flex: 1, fontSize: 16, color: T.textPrimary, marginLeft: 12, fontWeight: '500', padding: 0 },
 +  header: { flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingTop:10,paddingBottom:8 },
 +  title: { fontFamily:Platform.OS==='ios'?'System':'sans-serif-condensed',fontSize:30,fontWeight:'900',color:'#FFFFFF',letterSpacing:-.6,flex:1,marginRight:5 },
 +  viewSwitch: { flexDirection:'row',backgroundColor:'rgba(0,20,20,.32)',borderRadius:22,padding:3 },
 +  viewSwitchBtn: { width:36,height:32,borderRadius:18,alignItems:'center',justifyContent:'center' },
 +  viewSwitchBtnActive: { backgroundColor:T.card },
 +  profileBtn: { width:37,height:37,borderRadius:19,backgroundColor:'#DDF8EB',alignItems:'center',justifyContent:'center' },
-+  searchContainer: { paddingHorizontal:14,marginBottom:9 },
++  searchContainer: { flexDirection:'row',gap:7,paddingHorizontal:14,marginBottom:9 },
++  inlineAdd: {width:44,height:44,borderRadius:14,justifyContent:'center',alignItems:'center',backgroundColor:T.accent,borderWidth:1,borderColor:'rgba(255,255,255,.55)' },
 +  searchBar: { flexDirection:'row',alignItems:'center',backgroundColor:T.card,borderRadius:14,paddingHorizontal:12,height:44 },
-   searchInput: { flex: 1, fontSize: 16, color: T.textPrimary, marginLeft: 12, fontWeight: '500', padding: 0 },
++  searchInput: { flex: 1, minWidth:0, fontSize: 16, color: T.textPrimary, marginLeft: 12, fontWeight: '500', padding: 0 },
    clearBtn: { padding: 4 },
 -  filtersWrap: { height: 40, marginBottom: 8 },
-+  filtersWrap: { height:40,marginBottom:10 },
-   filtersContainer: { flexGrow: 1 },
+-  filtersContainer: { flexGrow: 1 },
 -  filtersContent: { paddingHorizontal: 24, gap: 8, alignItems: 'center' },
 -  filterChip: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: T.card, justifyContent: 'center', alignItems: 'center', shadowColor: T.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
 -  filterChipActive: { backgroundColor: T.accent },
 -  filterChipText: { fontSize: 13, fontWeight: '600', color: T.textSecondary },
 -  filterChipTextActive: { color: T.onAccent },
+-  fadeWrap: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
+-  fadeStep: { width: 8, height: '100%', backgroundColor: T.background },
+-  listContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 120, gap: 16 },
++  filtersWrap: { flexDirection:'row',alignItems:'center',height:40,marginBottom:10,gap:6 },
++  filtersContainer: { flex: 1 },
 +  filtersContent: { paddingHorizontal:14,gap:5,alignItems:'center' },
 +  filterChip: { minHeight:32,paddingHorizontal:10,borderRadius:18,backgroundColor:'rgba(255,255,255,0.15)',justifyContent:'center',alignItems:'center' },
 +  filterChipActive: { backgroundColor:'#DDF8EB' },
-+  filterChipText: { fontSize:12.5,fontWeight:'600',color:'#FFFFFF' },
++  filterChipText: { fontSize:12,fontWeight:'600',color:'#FFFFFF' },
 +  filterChipTextActive: { color:'#073E2D' },
-   fadeWrap: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
--  fadeStep: { width: 8, height: '100%', backgroundColor: T.background },
--  listContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 120, gap: 16 },
-+  fadeStep: { width:7,height:'100%',backgroundColor:'#062F29' },
-+  listContent: { paddingHorizontal:16,paddingTop:2,paddingBottom:110,gap:10 },
++  listContent: { paddingHorizontal:16,paddingTop:2,paddingBottom:22,gap:10 },
    emptyBlock: { alignItems: 'center', paddingTop: 64 },
    emptyTitle: { fontSize: 16, fontWeight: '600', color: T.textPrimary, marginTop: 16 },
    emptySubtitle: { fontSize: 13, color: T.textSecondary, marginTop: 4 },
 -  taskCard: { backgroundColor: T.card, borderRadius: 22, padding: 20, shadowColor: T.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 24, elevation: 4 },
-+  taskCard: { backgroundColor:T.card,borderRadius:19,borderWidth:1,borderColor:T.border,paddingHorizontal:14,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:10 },
++  taskCard: { backgroundColor:T.card,borderRadius:19,borderWidth:1,borderColor:T.border,paddingHorizontal:13,paddingVertical:11,flexDirection:'row',alignItems:'center',gap:10 },
    // Запрос: фиолетовая полоска слева и лёгкая обводка — сразу видно, что это не задача.
    requestCard: { borderWidth: 1.5, borderColor: withAlpha(T.violet, 0.3), overflow: 'hidden' },
    requestStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: T.violet },
@@ -1476,7 +1603,7 @@ index ae0d8c9..8cd947b 100644
 -  peopleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, overflow: 'hidden' },
 +  taskHeader: { flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6 },
 +  priorityRow: { flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap' },
-+  priorityLabel: { fontSize:12.5,fontWeight:'600' },
++  priorityLabel: { fontSize:12,fontWeight:'600' },
 +  taskTitle: { fontSize:18,fontWeight:'700',color:T.textPrimary,lineHeight:22,letterSpacing:-.35 },
 +  taskDescription: { fontSize:13,color:T.textSecondary,lineHeight:18 },
 +  taskFooter: { flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',paddingTop:8,borderTopWidth:1,borderTopColor:T.border,gap:6 },
@@ -1496,7 +1623,6 @@ index ae0d8c9..8cd947b 100644
    noAssignees: { fontSize: 12, color: T.textMuted, fontStyle: 'italic' },
    calendarWrap: { flex: 1, marginTop: 8 },
 -  fab: { position: 'absolute', right: 24, bottom: 24, width: 56, height: 56, borderRadius: 18, backgroundColor: T.accent, justifyContent: 'center', alignItems: 'center', shadowColor: T.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }
-+  fab: { position: 'absolute', right: 23, bottom: 13, width: 52, height: 52, borderRadius: 18, backgroundColor: T.accent, justifyContent: 'center', alignItems: 'center', shadowColor: T.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }
  }));
  
  const sortStyles = themed(() => ({

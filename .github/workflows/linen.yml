@@ -43,6 +43,7 @@ jobs:
           npm ci --no-fund --no-audit
           npm audit --omit=dev --audit-level=moderate
           node "$GITHUB_WORKSPACE/linen/metro-image.mjs" "$PROJECT"
+          node "$GITHUB_WORKSPACE/linen/check-screens.mjs" "$RUNNER_TEMP/base.git" "$PROJECT"
           npx --no-install tsc --noEmit
           npx --no-install jest --ci --runInBand
       - name: Assemble isolated release with temporary debug signing

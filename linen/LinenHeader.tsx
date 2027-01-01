@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -111,12 +111,12 @@ export function LinenHeader({ children, tab = false }: React.PropsWithChildren<{
   const motion = useMotionAllowed();
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [height, setHeight] = useState(0);
-  const size = useRef(new Animated.Value(0)).current;
+  const size = useRef(new Animated.Value(tab ? lastTabHeight : 0)).current;
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
     return () => sub.remove();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!tab || !height || !focus) return;
     const previous = lastTabHeight;
     lastTabHeight = height;
@@ -138,7 +138,14 @@ export function LinenHeader({ children, tab = false }: React.PropsWithChildren<{
   return (
     <Animated.View style={[styles.shell, tab && focus && motion && height > 0 ? { height: size } : null]}>
       <Sky run={focus && motion && active} />
-      <View style={{ flexShrink: 0 }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <View
+        style={{ flexShrink: 0 }}
+        onLayout={(e) => {
+          const measured = e.nativeEvent.layout.height;
+          if (!height && !lastTabHeight) size.setValue(measured);
+          setHeight(measured);
+        }}
+      >
         {children}
       </View>
     </Animated.View>

@@ -25,11 +25,12 @@
 
 ```bash
 project=$(node linen/prepare.mjs /path/to/mesNation)
-nodefile="$PWD/linen/metro-image.mjs"
+scripts="$PWD/linen"
 cd "$project"
 npm ci
 npm audit --omit=dev --audit-level=moderate
-node "$nodefile" "$project"
+node "$scripts/metro-image.mjs" "$project"
+node "$scripts/check-screens.mjs" /path/to/mesNation "$project"
 npx --no-install tsc --noEmit
 npx --no-install jest --ci --runInBand
 cd android
@@ -40,3 +41,5 @@ chmod +x gradlew
 Компоненты лежат в LinenDock.tsx и LinenHeader.tsx. Разметка и стили штатных экранов идут в mobile.patch. Срок и формат даты общие с клиентом FinTech. versions.patch фиксирует обновления зависимостей. Адаптер Metro переводит путь к картинке в массив байтов для image-size 2. Сборка не использует клиентскую подпись и конфигурацию Firebase. Системные push в этом APK требуют собственной регистрации приложения в Firebase. Работу по реальному аккаунту и доставку уведомлений проверяют отдельно.
 
 Перед сменой базового коммита сверить маршруты, права и обработчики исходного приложения. На Android вручную проверить список и календарь, задачу с этапом проверки, запрос, изменение статуса, файлы и чат, переключение ролей, избранный цвет, тёмную тему и уменьшение движения. CI проверяет запуск до экрана входа без доступа к рабочему аккаунту.
+
+Проверка check-screens.mjs сопоставляет JSX-обработчики, привязки навигации и вызовы API в исходных и собранных экранах. Она укажет на исчезнувший обработчик или изменённый текст его кода. Это не поведенческий тест прав или доступности кнопок.

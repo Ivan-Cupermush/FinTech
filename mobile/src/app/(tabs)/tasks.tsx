@@ -155,7 +155,7 @@ export default function Tasks() {
               accessibilityLabel="Поиск задач"
               placeholder="Поиск задач"
               placeholderTextColor={p.ink2}
-              style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: p.ink, padding: 0 }}
+              style={{ flex: 1, minWidth: 0, fontFamily: font.medium, fontSize: 16, color: p.ink, padding: 0 }}
             />
             {!!term && (
               <Pressable hitSlop={6} accessibilityLabel="Очистить поиск" onPress={() => setTerm('')}>

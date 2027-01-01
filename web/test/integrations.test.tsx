@@ -62,6 +62,7 @@ const integration = (over: Partial<Integration> = {}): Integration => ({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -124,6 +125,9 @@ describe('новое подключение', () => {
   });
 
   it('1С: проверка показывает последние дни, сохранение уводит на карточку', async () => {
+    // Проверяем формат внутри года из фикстуры независимо от даты запуска CI.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(TODAY+'T12:00:00Z'));
     const calls = mockApi({
       ...base,
       'GET /integrations/targets': TARGETS,
