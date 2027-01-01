@@ -81,6 +81,8 @@ PY
     exit 0
   fi
 done
+# Native crashes such as a missing JNI binding do not reach ReactNativeJS.
+adb logcat -d -b crash | grep -E 'Fatal signal|Abort message|libexpo-gl.so' | tail -12 || true
 adb logcat -d -s 'AndroidRuntime:E' 'ReactNativeJS:E' | tail -60
 echo 'The native sign-in screen could not be verified' >&2
 exit 1
