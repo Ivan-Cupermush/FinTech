@@ -23,11 +23,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Audit server and web production dependencies
-        run: npm audit --omit=dev --audit-level=high
-      - name: Audit Expo production dependencies
+      - name: Audit server, web and build dependencies
+        run: npm audit --include=dev --audit-level=high
+      - name: Audit Expo and mobile build dependencies
         working-directory: mobile
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --include=dev --audit-level=high
       - name: Review dependency changes in this pull request
         if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
